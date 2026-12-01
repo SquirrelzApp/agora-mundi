@@ -1,9 +1,74 @@
+import type { Metadata } from "next";
 import { cookies, headers } from "next/headers";
 import GlobeTakeApp from "@/components/GlobeTakeApp";
 import { detectVisitorLocale } from "@/lib/geo-language";
 import { normalizeLanguageCode } from "@/lib/language-config";
+import {
+  getAllWorldCountries,
+  getWorldCountryMetaByCode,
+} from "@/lib/world-countries";
+import {
+  DEFAULT_SEO_DESCRIPTION,
+  DEFAULT_SEO_TITLE,
+  SITE_NAME,
+  getSiteUrl,
+} from "@/lib/seo-config";
 
 export const dynamic = "force-dynamic";
+
+interface HomePageProps {
+  searchParams?: {
+    country?: string;
+    slot?: string;
+  };
+}
+
+export async function generateMetadata({
+  searchParams,
+}: HomePageProps): Promise<Metadata> {
+  const rawCode = searchParams?.country?.trim();
+  if (!rawCode) {
+    return {
+      title: DEFAULT_SEO_TITLE,
+      description: DEFAULT_SEO_DESCRIPTION,
+      alternates: { canonical: "/" },
+    };
+  }
+
+  const country = getWorldCountryMetaByCode(rawCode);
+  if (!country) {
+    return {
+      title: DEFAULT_SEO_TITLE,
+      description: DEFAULT_SEO_DESCRIPTION,
+      alternates: { canonical: "/" },
+    };
+  }
+
+  const siteUrl = getSiteUrl();
+  const canonicalPath = `/country/${country.code.toLowerCase()}`;
+  const title = `${country.name} Live News Agendas & Civic Debate`;
+  const description = `Explore today's top 3 live news agendas, verified press sources, and open civic commentary for ${country.name} (${country.officialName}) on ${SITE_NAME}.`;
+
+  return {
+    title,
+    description,
+    alternates: {
+      canonical: canonicalPath,
+    },
+    openGraph: {
+      title: `${title} | ${SITE_NAME}`,
+      description,
+      url: `${siteUrl}${canonicalPath}`,
+      type: "website",
+      siteName: SITE_NAME,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${title} | ${SITE_NAME}`,
+      description,
+    },
+  };
+}
 
 export default async function AgoraMundiPage() {
   const reqHeaders = headers();
@@ -20,6 +85,12 @@ export default async function AgoraMundiPage() {
     ? normalizeLanguageCode(manualCookie)
     : detected.lang;
 
+  const directoryCountries = getAllWorldCountries().map((c) => ({
+    code: c.code,
+    name: c.name,
+    flagEmoji: c.flagEmoji,
+  }));
+
   return (
     <GlobeTakeApp
       initialLocale={{
@@ -29,6 +100,7 @@ export default async function AgoraMundiPage() {
         source: detected.source,
         isAuto: !hasManualOverride,
       }}
+      directoryCountries={directoryCountries}
     />
   );
 }

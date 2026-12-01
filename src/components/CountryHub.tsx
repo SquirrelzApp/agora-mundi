@@ -26,6 +26,11 @@ import {
 } from "lucide-react";
 import type { AuthenticatedUser } from "@/components/AuthModal";
 import { WORLD_LANGUAGES } from "@/lib/language-config";
+import {
+  trackAgendaView,
+  trackConversion,
+  trackOutboundSourceClick,
+} from "@/lib/analytics";
 
 export interface CommentReplyItem {
   id: string;
@@ -370,6 +375,11 @@ export default function CountryHub({
         title: "Comment Published",
         message: "Your take has been added to the country discussion feed.",
       });
+      trackConversion("comment_submit", {
+        countryCode: country.code,
+        slot: selectedSlot,
+        isReply: false,
+      });
       await onCommentCreated();
     } finally {
       setSubmitting(false);
@@ -424,6 +434,11 @@ export default function CountryHub({
 
       setReplyText("");
       setReplyingToId(null);
+      trackConversion("comment_submit", {
+        countryCode: country.code,
+        slot: selectedSlot,
+        isReply: true,
+      });
       await onCommentCreated();
     } finally {
       setSubmittingReply(false);
@@ -633,6 +648,12 @@ export default function CountryHub({
               } else {
                 setExpandedAgendaId(agenda.id);
                 onSelectSlot(agenda.slot);
+                trackAgendaView(
+                  country.code,
+                  agenda.slot,
+                  agenda.category,
+                  agenda.id
+                );
               }
               setFeedback(null);
               setReplyingToId(null);
@@ -718,6 +739,13 @@ export default function CountryHub({
                               href={src.url}
                               target="_blank"
                               rel="noopener noreferrer"
+                              onClick={() =>
+                                trackOutboundSourceClick(
+                                  src.publisher,
+                                  src.url,
+                                  country.code
+                                )
+                              }
                               title={src.title}
                               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-gray-100 hover:bg-gray-200/80 text-[11px] font-medium text-authority transition"
                             >

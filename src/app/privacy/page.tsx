@@ -2,8 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 export const metadata: Metadata = {
-  title: "Privacy Policy | globeTake",
-  description: "Privacy Policy for globeTake global civic discourse platform.",
+  title: "Privacy Policy",
+  description:
+    "Privacy Policy and analytics measurement disclosures for globeTake global civic discourse platform.",
+  alternates: {
+    canonical: "/privacy",
+  },
 };
 
 export default function PrivacyPolicyPage() {
@@ -20,7 +24,7 @@ export default function PrivacyPolicyPage() {
           <h1 className="font-serif text-2xl sm:text-3xl font-bold text-ink">
             Privacy Policy
           </h1>
-          <p className="text-xs text-slate">Last updated: November 2026</p>
+          <p className="text-xs text-slate">Last updated: December 2026</p>
         </header>
 
         <section className="space-y-2 text-sm text-ink/90 leading-relaxed">
@@ -43,18 +47,28 @@ export default function PrivacyPolicyPage() {
             Your account information is used strictly to authenticate your
             session, attribute comments and likes you choose to publish, and
             display your public contributor profile on globeTake. We never sell
-            your personal data or share it with third-party advertisers.
+            your personal data to third parties.
           </p>
         </section>
 
         <section className="space-y-2 text-sm text-ink/90 leading-relaxed">
           <h2 className="font-semibold text-base text-ink">
-            3. Cookies &amp; Security
+            3. Cookies, Analytics &amp; Advertising Measurement
           </h2>
           <p>
-            We use a single HTTP-only session cookie to keep you signed in
-            securely. Passwords are salted and hashed with scrypt, and Google
-            OAuth sign-in uses standard OAuth 2.0 CSRF protection.
+            We use an HTTP-only session cookie to keep you signed in securely
+            and a language preference cookie (<code>globetake_lang</code>) to
+            remember your reading language. Passwords are salted and hashed with
+            scrypt, and Google OAuth sign-in uses standard OAuth 2.0 CSRF
+            protection.
+          </p>
+          <p>
+            With your consent where required, globeTake also uses Google
+            Analytics 4, Google Tag Manager, and Google Ads conversion
+            measurement to understand aggregate visitor traffic, session
+            duration, engagement events, and campaign performance. You can
+            accept or restrict analytics cookies at any time via our cookie
+            preference prompt or browser settings.
           </p>
         </section>
 

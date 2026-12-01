@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { X, LogIn, UserPlus, UserCog, LogOut, AlertCircle } from "lucide-react";
 import type { CountrySummary } from "@/components/WorldMapPanel";
+import { trackConversion, trackEvent } from "@/lib/analytics";
 
 export interface AuthenticatedUser {
   id: string;
@@ -123,6 +124,7 @@ export default function AuthModal({
         setError(data.error || "Sign in failed.");
         return;
       }
+      trackConversion("login", { method: "email" });
       onSuccess(data.user);
       onClose();
     } catch {
@@ -155,6 +157,7 @@ export default function AuthModal({
         setError(data.error || "Registration failed.");
         return;
       }
+      trackConversion("sign_up", { method: "email", countryCode });
       onSuccess(data.user);
       onClose();
     } catch {
@@ -285,6 +288,12 @@ export default function AuthModal({
             <div className="space-y-3">
               <a
                 href="/api/auth/google"
+                onClick={() =>
+                  trackEvent("sign_up_start", {
+                    method: "google",
+                    tab: activeTab,
+                  })
+                }
                 className="w-full py-2.5 px-4 rounded-2xl bg-gray-100 hover:bg-gray-200/80 text-xs font-semibold text-ink flex items-center justify-center gap-2 transition"
               >
                 <span>🌐 Continue with Google</span>

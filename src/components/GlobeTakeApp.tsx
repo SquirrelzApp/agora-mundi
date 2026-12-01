@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState, useCallback, useRef, useMemo } from "react";
+import Link from "next/link";
 import WorldMapPanel, { CountrySummary } from "@/components/WorldMapPanel";
 import CountryHub, { CountryDetail } from "@/components/CountryHub";
 import CountryExplorerPanel from "@/components/CountryExplorerPanel";
@@ -19,6 +20,12 @@ import {
   getLanguageOption,
   normalizeLanguageCode,
 } from "@/lib/language-config";
+import {
+  trackConversion,
+  trackCountrySelect,
+  trackEvent,
+  trackLanguageChange,
+} from "@/lib/analytics";
 import {
   Globe,
   MapPin,
@@ -55,11 +62,21 @@ export interface InitialLocaleInfo {
   isAuto: boolean;
 }
 
-interface GlobeTakeAppProps {
-  initialLocale: InitialLocaleInfo;
+export interface DirectoryCountryLink {
+  code: string;
+  name: string;
+  flagEmoji: string;
 }
 
-export default function GlobeTakeApp({ initialLocale }: GlobeTakeAppProps) {
+interface GlobeTakeAppProps {
+  initialLocale: InitialLocaleInfo;
+  directoryCountries?: DirectoryCountryLink[];
+}
+
+export default function GlobeTakeApp({
+  initialLocale,
+  directoryCountries = [],
+}: GlobeTakeAppProps) {
   const [countries, setCountries] = useState<CountrySummary[]>([]);
   const [selectedCode, setSelectedCode] = useState<string | null>(null);
   const [selectedSlot, setSelectedSlot] = useState<string>("A");
@@ -161,11 +178,20 @@ export default function GlobeTakeApp({ initialLocale }: GlobeTakeAppProps) {
       const urlCountry = params.get("country");
       const urlSlot = params.get("slot");
       const authError = params.get("authError");
+      const authSuccess = params.get("authSuccess");
       if (urlCountry) {
         setSelectedCode(urlCountry.toUpperCase());
         if (urlSlot && ["A", "B", "C"].includes(urlSlot.toUpperCase())) {
           setSelectedSlot(urlSlot.toUpperCase());
         }
+      }
+      if (authSuccess === "signup" || authSuccess === "login") {
+        trackConversion(authSuccess === "signup" ? "sign_up" : "login", {
+          method: "google",
+        });
+        const cleanUrl = new URL(window.location.href);
+        cleanUrl.searchParams.delete("authSuccess");
+        window.history.replaceState({}, "", cleanUrl.toString());
       }
       if (authError) {
         const errorMessages: Record<string, string> = {
@@ -192,10 +218,12 @@ export default function GlobeTakeApp({ initialLocale }: GlobeTakeAppProps) {
   }, [initialLocale.isAuto]);
 
   const handleLanguageSelect = (value: string) => {
+    const prevLang = activeLanguage;
     if (value === "auto") {
       const nextLang = initialLocale.detectedLang;
       setIsAutoLanguage(true);
       setActiveLanguage(nextLang);
+      trackLanguageChange(prevLang, nextLang);
       try {
         localStorage.removeItem("globetake_lang");
         document.cookie =
@@ -209,6 +237,7 @@ export default function GlobeTakeApp({ initialLocale }: GlobeTakeAppProps) {
     const norm = normalizeLanguageCode(value);
     setIsAutoLanguage(false);
     setActiveLanguage(norm);
+    trackLanguageChange(prevLang, norm);
     try {
       localStorage.setItem("globetake_lang", norm);
       document.cookie = `globetake_lang=${norm}; path=/; max-age=31536000; SameSite=Lax`;
@@ -410,8 +439,16 @@ export default function GlobeTakeApp({ initialLocale }: GlobeTakeAppProps) {
   const handleSelectCountry = (
     code: string | null,
     slot = "A",
-    options?: { expand?: boolean; agendaId?: string }
+    options?: {
+      expand?: boolean;
+      agendaId?: string;
+      source?: "globe" | "explorer" | "pulse" | "cv";
+    }
   ) => {
+    if (code) {
+      const matched = countries.find((c) => c.code === code);
+      trackCountrySelect(code, matched?.name, options?.source || "globe");
+    }
     if (code && options?.expand) {
       setFocusAgenda({
         countryCode: code,
@@ -457,6 +494,7 @@ export default function GlobeTakeApp({ initialLocale }: GlobeTakeAppProps) {
       return;
     }
     if (res.ok) {
+      trackEvent("user_follow", { target_username: username });
       await Promise.all([
         selectedCode
           ? fetchCountryDetail(selectedCode, commentSort, activeLanguage, true)
@@ -484,6 +522,10 @@ export default function GlobeTakeApp({ initialLocale }: GlobeTakeAppProps) {
       return;
     }
     if (res.ok && selectedCode) {
+      trackEvent("comment_like", {
+        comment_id: commentId,
+        country_code: selectedCode,
+      });
       await Promise.all([
         fetchCountryDetail(selectedCode, commentSort, activeLanguage, true),
         fetchGlobalState(activeLanguage),
@@ -636,7 +678,9 @@ export default function GlobeTakeApp({ initialLocale }: GlobeTakeAppProps) {
               countries={countries}
               selectedCode={selectedCode}
               pinnedCodes={pinnedCodes}
-              onSelectCountry={(code) => handleSelectCountry(code, "A")}
+              onSelectCountry={(code) =>
+                handleSelectCountry(code, "A", { source: "explorer" })
+              }
               onTogglePin={togglePinnedCountry}
             />
           </div>
@@ -707,7 +751,10 @@ export default function GlobeTakeApp({ initialLocale }: GlobeTakeAppProps) {
               defaultView={mobileTab === "ranking" ? "ranking" : "pulse"}
               onOpenUserCv={handleOpenUserCv}
               onSelectCountryAndSlot={(code, slot) =>
-                handleSelectCountry(code, slot, { expand: true })
+                handleSelectCountry(code, slot, {
+                  expand: true,
+                  source: "pulse",
+                })
               }
             />
           </div>
@@ -808,9 +855,58 @@ export default function GlobeTakeApp({ initialLocale }: GlobeTakeAppProps) {
           setAuthModalMode("profile");
         }}
         onJumpToCountry={(code, slot, agendaId) =>
-          handleSelectCountry(code, slot, { expand: true, agendaId })
+          handleSelectCountry(code, slot, {
+            expand: true,
+            agendaId,
+            source: "cv",
+          })
         }
       />
+
+      {/* SEO Country Directory & Legal Links Footer */}
+      <footer className="max-w-[1720px] w-full mx-auto px-3 sm:px-5 pt-6 pb-2 text-xs text-slate">
+        <div className="bg-white/75 backdrop-blur-md rounded-3xl px-5 py-4 shadow-[0_4px_18px_rgba(15,23,42,0.03)] space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="font-serif font-bold text-ink">globeTake</span>
+              <span>Live Global Agendas &amp; Open Civic Debate</span>
+              <Link href="/privacy" className="text-authority font-medium hover:underline">
+                Privacy Policy
+              </Link>
+              <a href="/sitemap.xml" className="text-authority font-medium hover:underline">
+                Sitemap
+              </a>
+            </div>
+            {directoryCountries.length > 0 && (
+              <span className="text-[11px] font-mono text-slate">
+                {directoryCountries.length} Indexed Country Hubs
+              </span>
+            )}
+          </div>
+
+          {directoryCountries.length > 0 && (
+            <details className="group">
+              <summary className="cursor-pointer text-[11px] font-semibold text-authority hover:underline select-none">
+                Browse all {directoryCountries.length} Country Agenda Pages
+              </summary>
+              <nav
+                aria-label="Global Country Pages Directory"
+                className="mt-2.5 flex flex-wrap gap-1.5"
+              >
+                {directoryCountries.map((c) => (
+                  <Link
+                    key={c.code}
+                    href={`/country/${c.code.toLowerCase()}`}
+                    className="px-2 py-0.5 rounded-full bg-gray-100 hover:bg-authority hover:text-white text-[11px] text-ink transition"
+                  >
+                    {c.flagEmoji} {c.name}
+                  </Link>
+                ))}
+              </nav>
+            </details>
+          )}
+        </div>
+      </footer>
     </div>
   );
 }

@@ -93,6 +93,7 @@ export async function GET(request: NextRequest) {
     let user = await prisma.user.findFirst({
       where: { OR: [{ googleId }, { email }] },
     });
+    const isNewUser = !user;
 
     if (!user) {
       let baseUsername = normalizeUsername(email.split("@")[0]);
@@ -123,7 +124,9 @@ export async function GET(request: NextRequest) {
     }
 
     await createUserSession(user.id);
-    return redirectWithClearState(`${origin}/`);
+    return redirectWithClearState(
+      `${origin}/?authSuccess=${isNewUser ? "signup" : "login"}`
+    );
   } catch (error) {
     console.error("GET /api/auth/google/callback error:", error);
     return redirectWithClearState(`${origin}/?authError=google_failed`);

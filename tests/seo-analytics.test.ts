@@ -1,0 +1,81 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import {
+  PRODUCTION_SITE_URL,
+  buildCountryPageJsonLd,
+  buildOrganizationJsonLd,
+  buildWebsiteJsonLd,
+  getSiteUrl,
+  safeJsonLdStringify,
+} from "../src/lib/seo-config";
+import { buildConsentBootstrapScript } from "../src/lib/analytics";
+import { getWorldCountryMetaByCode } from "../src/lib/world-countries";
+import robots from "../src/app/robots";
+import sitemap from "../src/app/sitemap";
+
+describe("SEO & Crawler Configuration", () => {
+  it("resolves canonical production site URL safely", () => {
+    const url = getSiteUrl();
+    assert.ok(url.startsWith("http"), "siteUrl must include protocol");
+    assert.ok(!url.endsWith("/"), "siteUrl must not end with trailing slash");
+    assert.equal(PRODUCTION_SITE_URL, "https://globetake.com");
+  });
+
+  it("escapes < characters in JSON-LD serialization to prevent XSS", () => {
+    const serialized = safeJsonLdStringify({ title: "</script><script>alert(1)" });
+    assert.ok(!serialized.includes("<"), "Serialized JSON-LD must not contain raw <");
+    assert.ok(serialized.includes("\\u003c"));
+  });
+
+  it("builds valid WebSite, Organization, and Country JSON-LD schemas", () => {
+    const site = buildWebsiteJsonLd("https://globetake.com");
+    assert.equal(site["@type"], "WebSite");
+    assert.equal(site.url, "https://globetake.com");
+
+    const org = buildOrganizationJsonLd("https://globetake.com");
+    assert.equal(org["@type"], "Organization");
+
+    const tr = getWorldCountryMetaByCode("TR");
+    assert.ok(tr, "TR country metadata must exist");
+    const countrySchemas = buildCountryPageJsonLd("https://globetake.com", tr, [
+      {
+        id: "ag_1",
+        slot: "A",
+        title: "Economic Policy Update",
+        summary: "Central bank announces new measures.",
+        category: "ECONOMY",
+        commentCount: 4,
+        publishedAt: "2026-12-01T12:00:00.000Z",
+      },
+    ]);
+    assert.equal(countrySchemas.length, 2);
+    assert.equal(countrySchemas[0]["@type"], "BreadcrumbList");
+    assert.equal(countrySchemas[1]["@type"], "CollectionPage");
+  });
+
+  it("generates robots.txt rules allowing /, /country/, and blocking /api/", () => {
+    const rulesObj = robots();
+    assert.ok(rulesObj.sitemap && String(rulesObj.sitemap).endsWith("/sitemap.xml"));
+    const firstRule = Array.isArray(rulesObj.rules) ? rulesObj.rules[0] : rulesObj.rules;
+    assert.ok(Array.isArray(firstRule.allow) && firstRule.allow.includes("/country/"));
+    assert.ok(Array.isArray(firstRule.disallow) && firstRule.disallow.includes("/api/"));
+  });
+
+  it("generates sitemap containing homepage, privacy, and 170+ country pages", async () => {
+    const entries = await sitemap();
+    assert.ok(entries.length >= 172, `Expected >=172 URLs in sitemap, got ${entries.length}`);
+    assert.ok(entries.some((e) => e.url.endsWith("/privacy")));
+    assert.ok(entries.some((e) => e.url.endsWith("/country/tr")));
+    assert.ok(entries.some((e) => e.url.endsWith("/country/us")));
+  });
+});
+
+describe("Analytics & Consent Mode v2 Bootstrap", () => {
+  it("generates valid Consent Mode v2 bootstrap script with EEA defaults", () => {
+    const script = buildConsentBootstrapScript("AW-123456", "globetake_consent_v1");
+    assert.ok(script.includes("gtag('consent', 'default'"));
+    assert.ok(script.includes("url_passthrough"));
+    assert.ok(script.includes("ads_data_redaction"));
+    assert.ok(script.includes("AW-123456"));
+  });
+});
