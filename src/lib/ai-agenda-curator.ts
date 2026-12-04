@@ -25,6 +25,15 @@ export interface CuratedAgendaSlot {
 }
 
 const SLOTS: Array<"A" | "B" | "C"> = ["A", "B", "C"];
+export const ACTIVE_DISCUSSION_RETENTION_HOURS = 6;
+
+export function getOverflowSlotLabel(index: number): string {
+  // 0 -> "D", 1 -> "E", ..., 22 -> "Z", 23 -> "Z1", ...
+  if (index < 23) {
+    return String.fromCharCode("D".charCodeAt(0) + index);
+  }
+  return `Z${index - 22}`;
+}
 
 const AGENDA_CATEGORIES = [
   "POLITICS",
@@ -381,12 +390,60 @@ async function persistCuratedSlotsForCountry(
     }
   }
 
-  // Archive superseded active agendas (comments remain preserved in archive!)
-  for (const oldAgenda of existingAgendas) {
-    if (!usedExistingIds.has(oldAgenda.id)) {
+  // Keep superseded agendas that received a comment within the last 6 hours
+  // in overflow slots (D, E, F, ...); archive the rest.
+  const superseded = existingAgendas.filter(
+    (oldAgenda) => !usedExistingIds.has(oldAgenda.id)
+  );
+  const now = new Date();
+  const retentionCutoff = new Date(
+    now.getTime() - ACTIVE_DISCUSSION_RETENTION_HOURS * 60 * 60 * 1000
+  );
+
+  if (superseded.length > 0) {
+    const supersededIds = superseded.map((a) => a.id);
+    const latestComments = await prisma.comment.groupBy({
+      by: ["agendaItemId"],
+      where: { agendaItemId: { in: supersededIds } },
+      _max: { createdAt: true },
+    });
+    const latestByAgendaId = new Map<string, Date>();
+    for (const row of latestComments) {
+      if (row._max.createdAt) {
+        latestByAgendaId.set(row.agendaItemId, row._max.createdAt);
+      }
+    }
+
+    const stillActiveOverflow: Array<{ id: string; latestAt: Date }> = [];
+    const toArchiveIds: string[] = [];
+
+    for (const oldAgenda of superseded) {
+      const latestAt = latestByAgendaId.get(oldAgenda.id);
+      if (latestAt && latestAt >= retentionCutoff) {
+        stillActiveOverflow.push({ id: oldAgenda.id, latestAt });
+      } else {
+        toArchiveIds.push(oldAgenda.id);
+      }
+    }
+
+    if (toArchiveIds.length > 0) {
+      await prisma.agendaItem.updateMany({
+        where: { id: { in: toArchiveIds } },
+        data: { isActive: false, archivedAt: now },
+      });
+    }
+
+    // Order active overflow discussions by most recent comment first
+    stillActiveOverflow.sort(
+      (a, b) => b.latestAt.getTime() - a.latestAt.getTime()
+    );
+    for (let idx = 0; idx < stillActiveOverflow.length; idx++) {
       await prisma.agendaItem.update({
-        where: { id: oldAgenda.id },
-        data: { isActive: false, archivedAt: new Date() },
+        where: { id: stillActiveOverflow[idx].id },
+        data: {
+          slot: getOverflowSlotLabel(idx),
+          isActive: true,
+        },
       });
     }
   }
@@ -430,7 +487,6 @@ async function persistCuratedSlotsForCountry(
     }
   }
 
-  const now = new Date();
   await prisma.country.update({
     where: { code },
     data: {
@@ -440,6 +496,54 @@ async function persistCuratedSlotsForCountry(
   });
 
   return true;
+}
+
+/**
+ * Archives any overflow agendas (slots outside A/B/C) that have not received
+ * a new comment within ACTIVE_DISCUSSION_RETENTION_HOURS (6 hours).
+ */
+export async function archiveExpiredOverflowAgendas(): Promise<number> {
+  const overflowAgendas = await prisma.agendaItem.findMany({
+    where: {
+      isActive: true,
+      slot: { notIn: ["A", "B", "C"] },
+    },
+    select: { id: true },
+  });
+
+  if (overflowAgendas.length === 0) return 0;
+
+  const ids = overflowAgendas.map((a) => a.id);
+  const latestComments = await prisma.comment.groupBy({
+    by: ["agendaItemId"],
+    where: { agendaItemId: { in: ids } },
+    _max: { createdAt: true },
+  });
+
+  const latestByAgendaId = new Map<string, Date>();
+  for (const row of latestComments) {
+    if (row._max.createdAt) {
+      latestByAgendaId.set(row.agendaItemId, row._max.createdAt);
+    }
+  }
+
+  const now = new Date();
+  const cutoff = new Date(
+    now.getTime() - ACTIVE_DISCUSSION_RETENTION_HOURS * 60 * 60 * 1000
+  );
+
+  const expiredIds = ids.filter((id) => {
+    const latestAt = latestByAgendaId.get(id);
+    return !latestAt || latestAt < cutoff;
+  });
+
+  if (expiredIds.length === 0) return 0;
+
+  const res = await prisma.agendaItem.updateMany({
+    where: { id: { in: expiredIds } },
+    data: { isActive: false, archivedAt: now },
+  });
+  return res.count;
 }
 
 export async function syncCountryAgendasToDb(
@@ -560,14 +664,17 @@ export async function syncBatchCountriesToDb(
     // bump lastSyncedAt and skip calling Gemini completely (0 tokens spent!).
     const clusterResults: typeof rawClusterResults = [];
     for (const item of rawClusterResults) {
+      const primaryAgendas = item.country.agendas.filter((a) =>
+        SLOTS.includes(a.slot as "A" | "B" | "C")
+      );
       if (
         !force &&
-        item.country.agendas.length === 3 &&
+        primaryAgendas.length === 3 &&
         item.clusters.length >= 3
       ) {
         const existingUrls = new Set<string>();
         const existingRawTitles: string[] = [];
-        for (const ag of item.country.agendas) {
+        for (const ag of primaryAgendas) {
           try {
             const parsedSrc = JSON.parse(ag.sourcesJson || "[]") as Array<{
               url?: string;

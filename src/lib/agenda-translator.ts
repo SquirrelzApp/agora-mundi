@@ -158,7 +158,7 @@ async function translateBatchWithGoogleFallback(
     const slice = items.slice(i, i + CONCURRENCY);
     await Promise.all(
       slice.map(async (item) => {
-        const [titleRes, summaryRes] = await Promise.all([
+        let [titleRes, summaryRes] = await Promise.all([
           translateWithGoogle(item.title, targetLang),
           item.summary.trim()
             ? translateWithGoogle(item.summary, targetLang)
@@ -169,10 +169,18 @@ async function translateBatchWithGoogleFallback(
               }),
         ]);
 
-        if (titleRes.ok && (!item.summary.trim() || summaryRes.ok)) {
+        // Retry once on transient failure so a single headline doesn't stay in English
+        if (!titleRes.ok) {
+          titleRes = await translateWithGoogle(item.title, targetLang);
+        }
+        if (item.summary.trim() && !summaryRes.ok) {
+          summaryRes = await translateWithGoogle(item.summary, targetLang);
+        }
+
+        if (titleRes.ok) {
           results.set(item.id, {
             title: titleRes.translatedText,
-            summary: summaryRes.translatedText,
+            summary: summaryRes.ok ? summaryRes.translatedText : item.summary,
           });
         }
       })

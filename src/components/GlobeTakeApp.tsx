@@ -750,9 +750,10 @@ export default function GlobeTakeApp({
               recentComments={recentComments}
               defaultView={mobileTab === "ranking" ? "ranking" : "pulse"}
               onOpenUserCv={handleOpenUserCv}
-              onSelectCountryAndSlot={(code, slot) =>
+              onSelectCountryAndSlot={(code, slot, agendaId) =>
                 handleSelectCountry(code, slot, {
                   expand: true,
+                  agendaId,
                   source: "pulse",
                 })
               }

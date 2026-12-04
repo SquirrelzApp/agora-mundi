@@ -1,5 +1,8 @@
 import { prisma } from "@/lib/prisma";
-import { syncBatchCountriesToDb } from "@/lib/ai-agenda-curator";
+import {
+  syncBatchCountriesToDb,
+  archiveExpiredOverflowAgendas,
+} from "@/lib/ai-agenda-curator";
 import { ensureCountryIntelligence } from "@/lib/country-intel";
 
 export const SCHEDULER_TICK_MINUTES = 10;
@@ -54,6 +57,9 @@ export async function runSchedulerCycle(maxCountries = 50): Promise<number> {
   let updatedTotal = 0;
 
   try {
+    // 0. Archive overflow agendas (D, E, F...) that haven't received comments for 6+ hours
+    await archiveExpiredOverflowAgendas();
+
     const allCountries = await prisma.country.findMany({
       select: {
         code: true,

@@ -31,6 +31,7 @@ export interface TopThesisItem {
   likeCount: number;
   author: LeaderboardUser;
   agendaItem: {
+    id: string;
     slot: string;
     title: string;
     countryCode: string;
@@ -71,6 +72,7 @@ export interface GlobalCommentFeedItem {
     avatarColor?: string;
   };
   agendaItem: {
+    id: string;
     slot: string;
     title: string;
     country: {
@@ -98,7 +100,11 @@ interface LeaderboardSidebarProps {
   recentComments: GlobalCommentFeedItem[];
   defaultView?: "pulse" | "ranking";
   onOpenUserCv: (username: string) => void;
-  onSelectCountryAndSlot: (countryCode: string, slot: string) => void;
+  onSelectCountryAndSlot: (
+    countryCode: string,
+    slot: string,
+    agendaId?: string
+  ) => void;
 }
 
 export default function LeaderboardSidebar({
@@ -181,7 +187,11 @@ export default function LeaderboardSidebar({
                     key={item.id}
                     type="button"
                     onClick={() =>
-                      onSelectCountryAndSlot(item.country.code, item.slot)
+                      onSelectCountryAndSlot(
+                        item.country.code,
+                        item.slot,
+                        item.id
+                      )
                     }
                     className="w-full text-left p-3 rounded-2xl bg-gray-100/70 hover:bg-gray-100 transition space-y-1"
                   >
@@ -226,7 +236,8 @@ export default function LeaderboardSidebar({
                         onClick={() =>
                           onSelectCountryAndSlot(
                             rc.agendaItem.country.code,
-                            rc.agendaItem.slot
+                            rc.agendaItem.slot,
+                            rc.agendaItem.id
                           )
                         }
                         className="font-semibold text-authority hover:underline truncate"
@@ -242,9 +253,19 @@ export default function LeaderboardSidebar({
                         @{rc.author.username}
                       </button>
                     </div>
-                    <p className="text-xs text-ink line-clamp-2 leading-relaxed">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onSelectCountryAndSlot(
+                          rc.agendaItem.country.code,
+                          rc.agendaItem.slot,
+                          rc.agendaItem.id
+                        )
+                      }
+                      className="w-full text-left text-xs text-ink line-clamp-2 leading-relaxed hover:text-authority transition"
+                    >
                       {rc.content}
-                    </p>
+                    </button>
                   </div>
                 ))}
               </div>
@@ -363,33 +384,32 @@ export default function LeaderboardSidebar({
                 🔥 Top Liked Takes
               </div>
               {data.topTheses.map((thesis) => (
-                <div
+                <button
                   key={thesis.id}
-                  className="p-3 bg-gray-50 rounded-2xl space-y-1.5"
+                  type="button"
+                  onClick={() =>
+                    onSelectCountryAndSlot(
+                      thesis.agendaItem.country.code,
+                      thesis.agendaItem.slot,
+                      thesis.agendaItem.id
+                    )
+                  }
+                  className="w-full text-left p-3 bg-gray-50 hover:bg-gray-100 rounded-2xl space-y-1.5 transition"
                 >
                   <div className="flex items-center justify-between gap-2 text-[11px]">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onSelectCountryAndSlot(
-                          thesis.agendaItem.country.code,
-                          thesis.agendaItem.slot
-                        )
-                      }
-                      className="font-semibold text-authority hover:underline truncate"
-                    >
+                    <span className="font-semibold text-authority truncate">
                       {thesis.agendaItem.country.flagEmoji}{" "}
                       {thesis.agendaItem.country.name} •{" "}
                       {thesis.agendaItem.slot}
-                    </button>
-                    <span className="font-mono font-bold text-ink">
+                    </span>
+                    <span className="font-mono font-bold text-ink shrink-0">
                       ▲ {thesis.likeCount}
                     </span>
                   </div>
                   <p className="text-xs text-ink line-clamp-2 leading-relaxed">
                     “{thesis.content}”
                   </p>
-                </div>
+                </button>
               ))}
             </div>
           )}
