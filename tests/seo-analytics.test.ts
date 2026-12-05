@@ -11,6 +11,7 @@ import {
 import {
   buildConsentBootstrapScript,
   resolveAdsConversionLabel,
+  trackEvent,
 } from "../src/lib/analytics";
 import { getWorldCountryMetaByCode } from "../src/lib/world-countries";
 import robots from "../src/app/robots";
@@ -115,5 +116,37 @@ describe("Analytics & Consent Mode v2 Bootstrap", () => {
     assert.equal(resolveAdsConversionLabel("comment_submit", labels), "COMMENT_LBL");
     assert.equal(resolveAdsConversionLabel("engagement_milestone", labels), "");
     assert.equal(resolveAdsConversionLabel("login", labels), "");
+  });
+
+  it("pushes a single native gtag Arguments entry per trackEvent call to avoid GTM double-firing", () => {
+    const originalWindow = (globalThis as Record<string, unknown>).window;
+    const mockDataLayer: unknown[] = [];
+    const mockWindow = {
+      dataLayer: mockDataLayer,
+      sessionStorage: {
+        getItem: () => null,
+      },
+    };
+    (globalThis as Record<string, unknown>).window = mockWindow;
+
+    try {
+      trackEvent("sign_up", { method: "google" });
+      assert.equal(mockDataLayer.length, 1, "trackEvent must push exactly once to dataLayer");
+      const entry = mockDataLayer[0] as IArguments;
+      assert.equal(
+        Object.prototype.toString.call(entry),
+        "[object Arguments]",
+        "dataLayer entry must be a native Arguments object"
+      );
+      assert.equal(entry[0], "event");
+      assert.equal(entry[1], "sign_up");
+      assert.deepEqual(entry[2], { method: "google" });
+    } finally {
+      if (originalWindow === undefined) {
+        delete (globalThis as Record<string, unknown>).window;
+      } else {
+        (globalThis as Record<string, unknown>).window = originalWindow;
+      }
+    }
   });
 });

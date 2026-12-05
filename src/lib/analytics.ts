@@ -179,11 +179,10 @@ export function trackEvent(
     cleanParams.has_gclid = true;
   }
 
+  // A single gtag('event', ...) call pushes native Arguments to dataLayer, which
+  // both gtag.js (GA4/Google Ads) and GTM Custom Event triggers process once.
+  // Avoid also pushing { event: eventName } or GTM triggers will fire twice.
   window.gtag?.("event", eventName, cleanParams);
-  window.dataLayer?.push({
-    event: eventName,
-    ...cleanParams,
-  });
 }
 
 export function trackPageView(pagePath: string, pageTitle?: string): void {
