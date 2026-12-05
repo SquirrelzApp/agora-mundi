@@ -52,7 +52,7 @@ export default function CountryExplorerPanel({
       className="bg-white/90 backdrop-blur-xl rounded-3xl p-4 shadow-[0_8px_30px_rgba(15,23,42,0.05)] flex flex-col h-full max-h-[calc(100dvh-6.5rem)]"
     >
       <div className="flex items-center justify-between gap-2 px-1 mb-3">
-        <div className="flex items-center gap-2 font-bold text-xs text-ink uppercase tracking-wider">
+        <div lang="en" className="flex items-center gap-2 font-bold text-xs text-ink uppercase tracking-wider">
           <Globe className="w-4 h-4 text-authority" />
           <span>Countries ({countries.length})</span>
         </div>

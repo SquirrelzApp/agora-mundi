@@ -58,7 +58,6 @@ export default function AnalyticsProvider() {
       gtmScript.src = `https://www.googletagmanager.com/gtm.js?id=${encodeURIComponent(
         GTM_ID
       )}`;
-      gtmScript.setAttribute("fetchpriority", "low");
       document.head.appendChild(gtmScript);
     }
   }, []);

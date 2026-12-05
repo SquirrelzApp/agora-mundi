@@ -17,6 +17,9 @@ export const GOOGLE_ADS_ID =
 export const GOOGLE_ADS_SIGNUP_LABEL =
   process.env.NEXT_PUBLIC_GOOGLE_ADS_SIGNUP_LABEL?.trim() || "";
 
+export const GOOGLE_ADS_COMMENT_LABEL =
+  process.env.NEXT_PUBLIC_GOOGLE_ADS_COMMENT_LABEL?.trim() || "";
+
 export const GOOGLE_ADS_ENGAGE_LABEL =
   process.env.NEXT_PUBLIC_GOOGLE_ADS_ENGAGE_LABEL?.trim() || "";
 
@@ -56,8 +59,10 @@ export function ensureDataLayer(): void {
   if (typeof window === "undefined") return;
   window.dataLayer = window.dataLayer || [];
   if (typeof window.gtag !== "function") {
-    window.gtag = function gtag(...args: unknown[]) {
-      window.dataLayer?.push(args);
+    window.gtag = function gtag() {
+      // gtag.js requires the native Arguments object, not a plain Array
+      // eslint-disable-next-line prefer-rest-params
+      window.dataLayer?.push(arguments);
     };
   }
 }
@@ -235,8 +240,32 @@ export function trackLanguageChange(fromLang: string, toLang: string): void {
   });
 }
 
+export type ConversionKind =
+  | "sign_up"
+  | "login"
+  | "comment_submit"
+  | "engagement_milestone";
+
+export function resolveAdsConversionLabel(
+  kind: ConversionKind,
+  labels: {
+    signup?: string;
+    comment?: string;
+    engage?: string;
+  } = {
+    signup: GOOGLE_ADS_SIGNUP_LABEL,
+    comment: GOOGLE_ADS_COMMENT_LABEL,
+    engage: GOOGLE_ADS_ENGAGE_LABEL,
+  }
+): string {
+  if (kind === "sign_up") return labels.signup?.trim() || "";
+  if (kind === "comment_submit") return labels.comment?.trim() || "";
+  if (kind === "engagement_milestone") return labels.engage?.trim() || "";
+  return "";
+}
+
 export function trackConversion(
-  kind: "sign_up" | "login" | "comment_submit" | "engagement_milestone",
+  kind: ConversionKind,
   details: {
     method?: string;
     countryCode?: string;
@@ -253,12 +282,7 @@ export function trackConversion(
 
   if (typeof window === "undefined" || !GOOGLE_ADS_ID) return;
 
-  const label =
-    kind === "sign_up"
-      ? GOOGLE_ADS_SIGNUP_LABEL
-      : kind === "comment_submit" || kind === "engagement_milestone"
-      ? GOOGLE_ADS_ENGAGE_LABEL
-      : "";
+  const label = resolveAdsConversionLabel(kind);
 
   if (label) {
     window.gtag?.("event", "conversion", {

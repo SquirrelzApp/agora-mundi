@@ -31,8 +31,9 @@ export default function ConsentBanner() {
         <div className="flex items-start gap-2">
           <ShieldCheck className="w-4 h-4 text-authority shrink-0 mt-0.5" />
           <p className="text-[11px] text-slate leading-relaxed">
-            We use essential session cookies and privacy-safe analytics to
-            measure traffic and improve global news feeds.{" "}
+            We use essential session cookies plus privacy-safe analytics and
+            advertising measurement to understand traffic and improve global
+            news feeds.{" "}
             <Link href="/privacy" className="text-authority font-semibold hover:underline">
               Privacy Policy
             </Link>
@@ -61,7 +62,7 @@ export default function ConsentBanner() {
           onClick={() => choose("granted")}
           className="px-3.5 py-1.5 rounded-full bg-authority hover:opacity-95 text-[11px] font-semibold text-white transition"
         >
-          Accept Analytics
+          Accept All
         </button>
       </div>
     </aside>

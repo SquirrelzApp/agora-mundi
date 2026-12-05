@@ -8,7 +8,10 @@ import {
   getSiteUrl,
   safeJsonLdStringify,
 } from "../src/lib/seo-config";
-import { buildConsentBootstrapScript } from "../src/lib/analytics";
+import {
+  buildConsentBootstrapScript,
+  resolveAdsConversionLabel,
+} from "../src/lib/analytics";
 import { getWorldCountryMetaByCode } from "../src/lib/world-countries";
 import robots from "../src/app/robots";
 import sitemap from "../src/app/sitemap";
@@ -47,10 +50,33 @@ describe("SEO & Crawler Configuration", () => {
         commentCount: 4,
         publishedAt: "2026-12-01T12:00:00.000Z",
       },
+      {
+        id: "ag_2",
+        slot: "B",
+        title: "Regional Infrastructure Summit",
+        summary: "",
+        category: "POLITICS",
+        commentCount: 0,
+        publishedAt: null,
+      },
     ]);
     assert.equal(countrySchemas.length, 2);
     assert.equal(countrySchemas[0]["@type"], "BreadcrumbList");
     assert.equal(countrySchemas[1]["@type"], "CollectionPage");
+
+    const listItems = countrySchemas[1].mainEntity?.itemListElement ?? [];
+    assert.equal(listItems.length, 2);
+    for (const entry of listItems) {
+      assert.equal(entry.item["@type"], "DiscussionForumPosting");
+      assert.equal(entry.item.author["@type"], "Organization");
+      assert.equal(entry.item.author.name, "globeTake");
+      assert.equal(entry.item.author.url, "https://globetake.com");
+      assert.ok(
+        typeof entry.item.datePublished === "string" &&
+          !Number.isNaN(Date.parse(entry.item.datePublished)),
+        "DiscussionForumPosting must always have a valid ISO datePublished"
+      );
+    }
   });
 
   it("generates robots.txt rules allowing /, /country/, and blocking /api/", () => {
@@ -77,5 +103,17 @@ describe("Analytics & Consent Mode v2 Bootstrap", () => {
     assert.ok(script.includes("url_passthrough"));
     assert.ok(script.includes("ads_data_redaction"));
     assert.ok(script.includes("AW-123456"));
+  });
+
+  it("keeps active comment_submit conversions separate from passive engagement_milestone", () => {
+    const labels = {
+      signup: "SIGNUP_LBL",
+      comment: "COMMENT_LBL",
+      engage: "",
+    };
+    assert.equal(resolveAdsConversionLabel("sign_up", labels), "SIGNUP_LBL");
+    assert.equal(resolveAdsConversionLabel("comment_submit", labels), "COMMENT_LBL");
+    assert.equal(resolveAdsConversionLabel("engagement_milestone", labels), "");
+    assert.equal(resolveAdsConversionLabel("login", labels), "");
   });
 });

@@ -1,9 +1,15 @@
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
+import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 import AnalyticsProvider from "@/components/AnalyticsProvider";
 import ConsentBanner from "@/components/ConsentBanner";
-import { GTM_ID } from "@/lib/analytics";
+import {
+  CONSENT_STORAGE_KEY,
+  GOOGLE_ADS_ID,
+  GTM_ID,
+  buildConsentBootstrapScript,
+} from "@/lib/analytics";
 import {
   DEFAULT_SEO_DESCRIPTION,
   DEFAULT_SEO_KEYWORDS,
@@ -90,8 +96,19 @@ export default function RootLayout({
     buildOrganizationJsonLd(siteUrl),
   ];
 
+  const consentBootstrapScript = buildConsentBootstrapScript(
+    GOOGLE_ADS_ID,
+    CONSENT_STORAGE_KEY
+  );
+
   return (
     <html lang="en">
+      <head>
+        <script
+          id="globetake-gtag-bootstrap"
+          dangerouslySetInnerHTML={{ __html: consentBootstrapScript }}
+        />
+      </head>
       <body className="min-h-screen bg-paper text-ink antialiased selection:bg-authority selection:text-white">
         {GTM_ID && (
           <noscript>
@@ -116,6 +133,7 @@ export default function RootLayout({
         </Suspense>
         {children}
         <ConsentBanner />
+        <Analytics />
       </body>
     </html>
   );

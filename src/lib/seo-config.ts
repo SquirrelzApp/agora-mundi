@@ -145,9 +145,14 @@ export function buildCountryPageJsonLd(
             headline: ag.title,
             text: ag.summary || ag.title,
             url: `${siteUrl}/?country=${country.code}&slot=${ag.slot}`,
+            author: {
+              "@type": "Organization",
+              name: SITE_NAME,
+              url: siteUrl,
+            },
             datePublished: ag.publishedAt
               ? new Date(ag.publishedAt).toISOString()
-              : undefined,
+              : new Date().toISOString(),
             interactionStatistic: {
               "@type": "InteractionCounter",
               interactionType: "https://schema.org/CommentAction",
