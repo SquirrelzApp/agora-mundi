@@ -199,7 +199,7 @@ function buildImagePrompt(params: {
     `Subject representing a major ${params.category.toLowerCase()} story in ${params.countryName}: "${params.headline}".`,
     `The country ${params.countryName} MUST be unmistakably recognizable at first glance through iconic geography and architecture: ${cues}.`,
     `Incorporate subtle symbolic editorial storytelling elements evoking: ${truncateClean(params.summary || params.headline, 180)}.`,
-    "Vertical 9:16 portrait composition. Place the primary iconic landmark and focal visual subject in the upper-middle 55% of the frame, leaving darker atmospheric shadows in the lower third so editorial typography can sit cleanly over the bottom.",
+    "Vertical 9:16 portrait composition. Place the primary iconic landmark and focal visual subject clearly in the upper-middle window (roughly 18% to 52% from the top of the frame), leaving darker atmospheric deep-navy shadows across the lower half so editorial typography sits cleanly above mobile Reels/Shorts UI.",
     "STRICTLY NO text, NO letters, NO numbers, NO words, NO headlines, NO newspaper print, NO signage, NO watermarks, NO logos, NO UI elements, NO borders, NO split panels.",
   ].join(" ");
 }

@@ -39,7 +39,7 @@ function escapeHtml(str) {
     .replace(/'/g, "&#39;");
 }
 
-function fitSummary(text, maxLen = 190) {
+function fitSummary(text, maxLen = 185) {
   const clean = String(text ?? "").replace(/\s+/g, " ").trim();
   if (clean.length <= maxLen) return clean;
   const slice = clean.slice(0, maxLen - 1);
@@ -53,17 +53,17 @@ function fitSummary(text, maxLen = 190) {
 
 function computeHeadlineFontSize(headline) {
   const len = headline.length;
-  if (len <= 48) return 80;
-  if (len <= 64) return 72;
-  if (len <= 84) return 64;
-  return 56;
+  if (len <= 42) return 68;
+  if (len <= 58) return 62;
+  if (len <= 76) return 55;
+  return 48;
 }
 
 function computeSummaryFontSize(summary) {
   const len = summary.length;
-  if (len <= 115) return 35;
-  if (len <= 145) return 32;
-  return 30;
+  if (len <= 110) return 30;
+  if (len <= 140) return 28;
+  return 26;
 }
 
 function buildV10R01Html(job) {
@@ -96,69 +96,99 @@ ${FONT_HEAD}
     color: #FFFFFF;
   }
   .emoji { font-family: "Noto Color Emoji", sans-serif; font-weight: 400; }
+
+  /* Subtle top scrim under status bar / Reels header (0..210px) */
+  .top-grad {
+    position: absolute; top: 0; left: 0; right: 0; height: 340px;
+    background: linear-gradient(
+      180deg,
+      rgba(11,17,32,0.92) 0%,
+      rgba(11,17,32,0.72) 55%,
+      rgba(11,17,32,0) 100%
+    );
+  }
+
+  /* Safe-zone masthead: sits below top Reels/TikTok/Shorts UI (top: 195px) */
   .masthead {
-    position: absolute; top: 0; left: 0; right: 0; height: 158px;
-    background: #0F172A;
-    border-bottom: 6px solid #D4AF37;
-    padding: 0 68px;
+    position: absolute; top: 195px; left: 0; right: 0; height: 92px;
+    background: rgba(15, 23, 42, 0.90);
+    border-top: 1px solid rgba(212, 175, 55, 0.25);
+    border-bottom: 6px solid rgba(212, 175, 55, 0.25);
+    padding: 0 60px;
     display: flex; align-items: center; justify-content: space-between;
   }
-  .logo-wrap { display: flex; align-items: center; gap: 18px; }
+  .logo-wrap { display: flex; align-items: center; gap: 16px; }
   .badge {
-    background: #B91C1C; color: #FFFFFF; padding: 10px 18px;
-    font-family: 'JetBrains Mono', monospace; font-size: 23px; font-weight: 700;
+    background: #B91C1C; color: #FFFFFF; padding: 8px 15px;
+    font-family: 'JetBrains Mono', monospace; font-size: 20px; font-weight: 700;
     letter-spacing: 0.08em; text-transform: uppercase;
+    border-radius: 4px;
   }
   .brand {
     font-family: 'Playfair Display', 'DejaVu Serif', serif;
-    font-weight: 900; font-size: 46px; letter-spacing: -0.02em;
+    font-weight: 900; font-size: 40px; letter-spacing: -0.02em;
   }
   .date {
     font-family: 'JetBrains Mono', monospace;
-    font-size: 22px; color: #CBD5E1; letter-spacing: 0.06em;
+    font-size: 20px; color: #CBD5E1; letter-spacing: 0.06em;
   }
+
+  /* Deep navy bottom gradient covering editorial zone + clean dark bed for platform UI */
   .bot-grad {
-    position: absolute; inset: auto 0 0 0; height: 1080px;
+    position: absolute; inset: auto 0 0 0; height: 1180px;
     background: linear-gradient(
       180deg,
       rgba(11,17,32,0) 0%,
-      rgba(11,17,32,0.78) 42%,
-      rgba(11,17,32,0.97) 84%,
+      rgba(11,17,32,0.68) 26%,
+      rgba(11,17,32,0.94) 52%,
+      #0B1120 74%,
       #0B1120 100%
     );
   }
+
+  /* Safe-zone editorial block:
+     - bottom: 445px clears IG/TikTok/Shorts profile + Follow + caption + audio bar
+     - right: 155px clears IG/TikTok/Shorts right-side Like/Comment/Share buttons */
   .editorial {
-    position: absolute; left: 72px; right: 72px; bottom: 132px;
+    position: absolute;
+    left: 60px;
+    right: 155px;
+    bottom: 445px;
   }
   .cat-row {
-    display: flex; align-items: center; gap: 16px;
-    font-family: 'JetBrains Mono', monospace; font-size: 25px;
+    display: flex; align-items: center; gap: 14px;
+    font-family: 'JetBrains Mono', monospace; font-size: 23px;
     font-weight: 700; color: #D4AF37; letter-spacing: 0.14em;
-    margin-bottom: 24px;
+    margin-bottom: 18px;
   }
-  .cat-row .loc { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 780px; }
-  .line { flex: 1; min-width: 48px; height: 2px; background: rgba(212,175,55,0.55); }
+  .cat-row .loc { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 700px; }
+  .line { flex: 1; min-width: 36px; height: 2px; background: rgba(212,175,55,0.55); }
   h1 {
     font-family: 'Playfair Display', 'DejaVu Serif', serif;
-    font-size: ${h1Size}px; font-weight: 900; line-height: 1.07;
+    font-size: ${h1Size}px; font-weight: 900; line-height: 1.08;
     letter-spacing: -0.02em;
     text-wrap: balance;
+    text-shadow: 0 2px 14px rgba(0, 0, 0, 0.45);
   }
   .sub {
-    margin-top: 26px; font-size: ${subSize}px; line-height: 1.44;
+    margin-top: 18px; font-size: ${subSize}px; line-height: 1.42;
     color: #E2E8F0; font-weight: 500;
   }
-  .bottom-bar {
-    position: absolute; left: 0; right: 0; bottom: 0; height: 92px;
-    background: #0F172A; border-top: 2px solid rgba(212,175,55,0.45);
-    padding: 0 72px;
-    display: flex; align-items: center; justify-content: space-between;
-    font-family: 'JetBrains Mono', monospace; font-size: 24px; color: #CBD5E1;
+  .cta-strip {
+    margin-top: 24px;
+    padding-top: 18px;
+    border-top: 1.5px solid rgba(212, 175, 55, 0.45);
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    font-family: 'JetBrains Mono', monospace; font-size: 21px; color: #CBD5E1;
   }
-  .bottom-bar strong { color: #FDE68A; }
+  .cta-strip strong {
+    color: #FDE68A;
+    font-weight: 700;
+  }
 </style>
 </head>
 <body>
+  <div class="top-grad"></div>
   <div class="masthead">
     <div class="logo-wrap">
       <span class="badge">${badgeText}</span>
@@ -174,10 +204,10 @@ ${FONT_HEAD}
     </div>
     <h1>${escapeHtml(headline)}</h1>
     <p class="sub">${escapeHtml(summary)}</p>
-  </div>
-  <div class="bottom-bar">
-    <span>Sources &amp; open debate:</span>
-    <strong>globetake.com/agenda</strong>
+    <div class="cta-strip">
+      <span>Sources &amp; debate:</span>
+      <strong>globetake.com/agenda</strong>
+    </div>
   </div>
 </body>
 </html>`;
@@ -281,7 +311,7 @@ function main() {
   const frames = Math.round(duration * fps);
   const motion = job.render?.motion || "zoom-in-slow";
   const progressColor = (job.render?.progressColor || "#D4AF37").replace("#", "0x");
-  const progressY = 1906;
+  const progressY = 281;
 
   const html = buildV10R01Html(job);
   const overlayPng = renderOverlayPng(html, outDir);
@@ -300,7 +330,7 @@ function main() {
       "-y", "-hide_banner", "-loglevel", "error",
       "-loop", "1", "-i", imgPath,
       "-loop", "1", "-i", overlayPng,
-      "-f", "lavfi", "-i", `color=c=${progressColor}:s=1080x12:r=${fps}:d=${duration}`,
+      "-f", "lavfi", "-i", `color=c=${progressColor}:s=1080x6:r=${fps}:d=${duration}`,
       "-i", audioPath,
       "-filter_complex", filterComplex,
       "-map", "[vout]",
