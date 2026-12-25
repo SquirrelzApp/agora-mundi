@@ -107,6 +107,7 @@ export default function GlobeTakeApp({
   );
 
   const countryCacheRef = useRef<Map<string, CountryDetail>>(new Map());
+  const urlHydratedRef = useRef<boolean>(false);
   const activeLanguageRef = useRef<string>(activeLanguage);
   activeLanguageRef.current = activeLanguage;
 
@@ -177,14 +178,27 @@ export default function GlobeTakeApp({
       const params = new URLSearchParams(window.location.search);
       const urlCountry = params.get("country");
       const urlSlot = params.get("slot");
+      const urlAgendaId = params.get("agendaId")?.trim() || null;
       const authError = params.get("authError");
       const authSuccess = params.get("authSuccess");
       if (urlCountry) {
-        setSelectedCode(urlCountry.toUpperCase());
-        if (urlSlot && ["A", "B", "C"].includes(urlSlot.toUpperCase())) {
-          setSelectedSlot(urlSlot.toUpperCase());
+        const normCountry = urlCountry.toUpperCase();
+        const normSlot =
+          urlSlot && ["A", "B", "C"].includes(urlSlot.toUpperCase())
+            ? urlSlot.toUpperCase()
+            : "A";
+        setSelectedCode(normCountry);
+        setSelectedSlot(normSlot);
+        if (urlAgendaId) {
+          setFocusAgenda({
+            countryCode: normCountry,
+            slot: normSlot,
+            agendaId: urlAgendaId,
+            nonce: Date.now(),
+          });
         }
       }
+      urlHydratedRef.current = true;
       if (authSuccess === "signup" || authSuccess === "login") {
         trackConversion(authSuccess === "signup" ? "sign_up" : "login", {
           method: "google",
@@ -421,20 +435,27 @@ export default function GlobeTakeApp({
 
   // Sync URL query params cleanly without page reload
   useEffect(() => {
+    if (!urlHydratedRef.current) return;
     try {
       const url = new URL(window.location.href);
       if (selectedCode) {
         url.searchParams.set("country", selectedCode);
         url.searchParams.set("slot", selectedSlot);
+        if (focusAgenda?.countryCode === selectedCode && focusAgenda.agendaId) {
+          url.searchParams.set("agendaId", focusAgenda.agendaId);
+        } else {
+          url.searchParams.delete("agendaId");
+        }
       } else {
         url.searchParams.delete("country");
         url.searchParams.delete("slot");
+        url.searchParams.delete("agendaId");
       }
       window.history.replaceState({}, "", url.toString());
     } catch {
       // ignore
     }
-  }, [selectedCode, selectedSlot]);
+  }, [selectedCode, selectedSlot, focusAgenda]);
 
   const handleSelectCountry = (
     code: string | null,

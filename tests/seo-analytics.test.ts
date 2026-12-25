@@ -2,11 +2,13 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
   PRODUCTION_SITE_URL,
+  buildAgendaPageJsonLd,
   buildCountryPageJsonLd,
   buildOrganizationJsonLd,
   buildWebsiteJsonLd,
   getSiteUrl,
   safeJsonLdStringify,
+  safeParseAgendaSources,
 } from "../src/lib/seo-config";
 import {
   buildConsentBootstrapScript,
@@ -73,6 +75,10 @@ describe("SEO & Crawler Configuration", () => {
       assert.equal(entry.item.author.name, "globeTake");
       assert.equal(entry.item.author.url, "https://globetake.com");
       assert.ok(
+        entry.item.url.startsWith("https://globetake.com/agenda/"),
+        "DiscussionForumPosting url must point to dedicated /agenda/[id] page"
+      );
+      assert.ok(
         typeof entry.item.datePublished === "string" &&
           !Number.isNaN(Date.parse(entry.item.datePublished)),
         "DiscussionForumPosting must always have a valid ISO datePublished"
@@ -80,11 +86,53 @@ describe("SEO & Crawler Configuration", () => {
     }
   });
 
-  it("generates robots.txt rules allowing /, /country/, and blocking /api/", () => {
+  it("parses safe HTTP(S) agenda sources and builds valid Agenda JSON-LD", () => {
+    const parsed = safeParseAgendaSources(
+      JSON.stringify([
+        {
+          title: "Central Bank Statement",
+          publisher: "Reuters",
+          url: "https://www.reuters.com/example",
+          publishedAt: "2026-12-01T10:00:00.000Z",
+        },
+        {
+          title: "Unsafe Link",
+          publisher: "Bad",
+          url: "javascript:alert(1)",
+        },
+      ])
+    );
+    assert.equal(parsed.length, 1);
+    assert.equal(parsed[0].publisher, "Reuters");
+    assert.deepEqual(safeParseAgendaSources("{broken-json"), []);
+
+    const tr = getWorldCountryMetaByCode("TR");
+    assert.ok(tr, "TR country metadata must exist");
+    const agendaSchemas = buildAgendaPageJsonLd("https://globetake.com", tr, {
+      id: "ag_test_1",
+      slot: "A",
+      title: "Economic Policy Update",
+      summary: "Central bank announces new measures.",
+      category: "ECONOMY",
+      commentCount: 7,
+      publishedAt: "2026-12-01T12:00:00.000Z",
+      sources: parsed,
+    });
+    assert.equal(agendaSchemas.length, 2);
+    assert.equal(agendaSchemas[0]["@type"], "BreadcrumbList");
+    const posting = agendaSchemas[1];
+    assert.equal(posting["@type"], "DiscussionForumPosting");
+    assert.ok("url" in posting && posting.url === "https://globetake.com/agenda/ag_test_1");
+    assert.ok("citation" in posting);
+    assert.deepEqual(posting.citation, ["https://www.reuters.com/example"]);
+  });
+
+  it("generates robots.txt rules allowing /, /country/, /agenda/, and blocking /api/", () => {
     const rulesObj = robots();
     assert.ok(rulesObj.sitemap && String(rulesObj.sitemap).endsWith("/sitemap.xml"));
     const firstRule = Array.isArray(rulesObj.rules) ? rulesObj.rules[0] : rulesObj.rules;
     assert.ok(Array.isArray(firstRule.allow) && firstRule.allow.includes("/country/"));
+    assert.ok(Array.isArray(firstRule.allow) && firstRule.allow.includes("/agenda/"));
     assert.ok(Array.isArray(firstRule.disallow) && firstRule.disallow.includes("/api/"));
   });
 

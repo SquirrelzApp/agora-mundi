@@ -13,6 +13,11 @@
     "db:push": "prisma db push",
     "db:seed": "tsx prisma/seed.ts",
     "db:sync-all": "node --env-file=.env --import tsx scripts/sync-all-countries.ts",
+    "social:select": "node --env-file=.env --import tsx scripts/social-pipeline/select-news.ts",
+    "social:select:dry": "node --env-file=.env --import tsx scripts/social-pipeline/select-news.ts --dry-run",
+    "social:select:breaking": "node --env-file=.env --import tsx scripts/social-pipeline/select-news.ts --breaking-only",
+    "social:render": "node scripts/social-pipeline/render-v10.mjs",
+    "social:record": "node --env-file=.env --import tsx scripts/social-pipeline/record-result.ts",
     "test": "tsx --test tests/*.test.ts"
   },
   "dependencies": {

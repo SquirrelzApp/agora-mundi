@@ -11,24 +11,13 @@ import {
   buildCountryPageJsonLd,
   getSiteUrl,
   safeJsonLdStringify,
+  safeParseAgendaSources,
 } from "@/lib/seo-config";
 
 export const revalidate = 900;
 
 interface CountryPageProps {
   params: { code: string };
-}
-
-function safeParseSources(
-  raw: string | null | undefined
-): Array<{ title: string; publisher: string; url: string; publishedAt: string }> {
-  if (!raw) return [];
-  try {
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
 }
 
 async function loadCountrySsrData(code: string) {
@@ -262,7 +251,8 @@ export default async function CountryDetailPage({ params }: CountryPageProps) {
           ) : (
             <div className="space-y-4">
               {agendas.map((ag) => {
-                const sources = safeParseSources(ag.sourcesJson);
+                const sources = safeParseAgendaSources(ag.sourcesJson);
+                const agendaPath = `/agenda/${encodeURIComponent(ag.id)}`;
                 return (
                   <article
                     key={ag.id}
@@ -277,16 +267,26 @@ export default async function CountryDetailPage({ params }: CountryPageProps) {
                           {ag.category}
                         </span>
                       </div>
-                      <Link
-                        href={`/?country=${meta.code}&slot=${ag.slot}`}
-                        className="text-xs font-semibold text-authority hover:underline"
-                      >
-                        Discuss Slot {ag.slot} ({ag.commentCount} comments) →
-                      </Link>
+                      <div className="flex items-center gap-3">
+                        <Link
+                          href={agendaPath}
+                          className="text-xs font-semibold text-slate hover:text-authority hover:underline"
+                        >
+                          Read story →
+                        </Link>
+                        <Link
+                          href={`/?country=${meta.code}&slot=${ag.slot}&agendaId=${encodeURIComponent(ag.id)}`}
+                          className="text-xs font-semibold text-authority hover:underline"
+                        >
+                          Discuss ({ag.commentCount}) →
+                        </Link>
+                      </div>
                     </div>
 
                     <h3 className="font-serif text-lg sm:text-xl font-bold text-ink leading-snug">
-                      {ag.title}
+                      <Link href={agendaPath} className="hover:text-authority transition">
+                        {ag.title}
+                      </Link>
                     </h3>
 
                     {ag.summary && (

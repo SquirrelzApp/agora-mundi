@@ -49,5 +49,24 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     });
   }
 
+  try {
+    const activeAgendas = await prisma.agendaItem.findMany({
+      where: { isActive: true },
+      select: { id: true, publishedAt: true, createdAt: true },
+      orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
+      take: 1000,
+    });
+    for (const ag of activeAgendas) {
+      entries.push({
+        url: `${siteUrl}/agenda/${encodeURIComponent(ag.id)}`,
+        lastModified: ag.publishedAt || ag.createdAt || now,
+        changeFrequency: "daily",
+        priority: 0.7,
+      });
+    }
+  } catch {
+    // Graceful fallback if DB is unavailable at build time
+  }
+
   return entries;
 }

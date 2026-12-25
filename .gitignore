@@ -34,3 +34,6 @@ next-env.d.ts
 /prisma/*.db-journal
 /prisma/*.db-shm
 /prisma/*.db-wal
+
+# Social video pipeline runtime state & generated media
+/.social-pipeline/

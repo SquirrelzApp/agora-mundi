@@ -81,6 +81,45 @@ export function buildOrganizationJsonLd(siteUrl: string) {
   };
 }
 
+export interface AgendaSource {
+  title: string;
+  publisher: string;
+  url: string;
+  publishedAt?: string;
+}
+
+export function safeParseAgendaSources(
+  raw: string | null | undefined
+): AgendaSource[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const results: AgendaSource[] = [];
+    for (const item of parsed) {
+      if (!item || typeof item !== "object") continue;
+      const url = typeof item.url === "string" ? item.url.trim() : "";
+      if (!/^https?:\/\//i.test(url)) continue;
+      const publisher =
+        typeof item.publisher === "string" && item.publisher.trim()
+          ? item.publisher.trim()
+          : "Source";
+      const title =
+        typeof item.title === "string" && item.title.trim()
+          ? item.title.trim()
+          : publisher;
+      const publishedAt =
+        typeof item.publishedAt === "string" && item.publishedAt.trim()
+          ? item.publishedAt.trim()
+          : undefined;
+      results.push({ title, publisher, url, publishedAt });
+    }
+    return results;
+  } catch {
+    return [];
+  }
+}
+
 export interface SeoAgendaInput {
   id: string;
   slot: string;
@@ -89,6 +128,95 @@ export interface SeoAgendaInput {
   category: string;
   commentCount: number;
   publishedAt?: Date | string | null;
+}
+
+export interface SeoAgendaDetailInput extends SeoAgendaInput {
+  sources?: AgendaSource[];
+  isActive?: boolean;
+  createdAt?: Date | string | null;
+}
+
+function toSafeIsoDate(value?: Date | string | null): string {
+  if (!value) return new Date().toISOString();
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime())
+    ? new Date().toISOString()
+    : parsed.toISOString();
+}
+
+export function buildAgendaPageJsonLd(
+  siteUrl: string,
+  country: WorldCountryMeta,
+  agenda: SeoAgendaDetailInput
+) {
+  const countryUrl = `${siteUrl}/country/${country.code.toLowerCase()}`;
+  const agendaUrl = `${siteUrl}/agenda/${encodeURIComponent(agenda.id)}`;
+  const datePublished = toSafeIsoDate(agenda.publishedAt || agenda.createdAt);
+
+  return [
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        {
+          "@type": "ListItem",
+          position: 1,
+          name: "World Globe",
+          item: siteUrl,
+        },
+        {
+          "@type": "ListItem",
+          position: 2,
+          name: country.name,
+          item: countryUrl,
+        },
+        {
+          "@type": "ListItem",
+          position: 3,
+          name: agenda.title,
+          item: agendaUrl,
+        },
+      ],
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "DiscussionForumPosting",
+      headline: agenda.title,
+      text: agenda.summary || agenda.title,
+      url: agendaUrl,
+      mainEntityOfPage: agendaUrl,
+      articleSection: agenda.category,
+      about: {
+        "@type": "Country",
+        name: country.name,
+      },
+      author: {
+        "@type": "Organization",
+        name: SITE_NAME,
+        url: siteUrl,
+      },
+      publisher: {
+        "@type": "Organization",
+        name: SITE_NAME,
+        url: siteUrl,
+        logo: {
+          "@type": "ImageObject",
+          url: `${siteUrl}/icon.svg`,
+        },
+      },
+      datePublished,
+      ...(agenda.sources && agenda.sources.length > 0
+        ? {
+            citation: agenda.sources.map((src) => src.url),
+          }
+        : {}),
+      interactionStatistic: {
+        "@type": "InteractionCounter",
+        interactionType: "https://schema.org/CommentAction",
+        userInteractionCount: agenda.commentCount,
+      },
+    },
+  ];
 }
 
 export function buildCountryPageJsonLd(
@@ -144,7 +272,7 @@ export function buildCountryPageJsonLd(
             "@type": "DiscussionForumPosting",
             headline: ag.title,
             text: ag.summary || ag.title,
-            url: `${siteUrl}/?country=${country.code}&slot=${ag.slot}`,
+            url: `${siteUrl}/agenda/${encodeURIComponent(ag.id)}`,
             author: {
               "@type": "Organization",
               name: SITE_NAME,
