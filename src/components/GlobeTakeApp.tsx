@@ -109,8 +109,11 @@ export default function GlobeTakeApp({
   const countryCacheRef = useRef<Map<string, CountryDetail>>(new Map());
   const urlHydratedRef = useRef<boolean>(false);
   const activeLanguageRef = useRef<string>(activeLanguage);
+  const selectedSlotRef = useRef<string>(selectedSlot);
   const globalFetchSeqRef = useRef<number>(0);
+  const countryFetchSeqRef = useRef<number>(0);
   activeLanguageRef.current = activeLanguage;
+  selectedSlotRef.current = selectedSlot;
 
   // Auth & Modals
   const [currentUser, setCurrentUser] = useState<AuthenticatedUser | null>(
@@ -357,6 +360,7 @@ export default function GlobeTakeApp({
       bypassCache = false,
       agendaId?: string
     ) => {
+      const seq = ++countryFetchSeqRef.current;
       const cacheKey = `${code}:${sort}:${lang}:${agendaId || ""}`;
       const cached = !bypassCache
         ? countryCacheRef.current.get(cacheKey)
@@ -368,47 +372,64 @@ export default function GlobeTakeApp({
         setLoadingCountry(true);
       }
 
+      const syncPreviewAgendas = (countryObj: CountryDetail) => {
+        setCountries((prev) =>
+          prev.map((c) => {
+            if (c.code !== code) return c;
+            return {
+              ...c,
+              agendas: countryObj.agendas.map((ag) => ({
+                id: ag.id,
+                slot: ag.slot,
+                title: ag.title,
+                category: ag.category,
+                commentCount: ag.commentCount,
+              })),
+            };
+          })
+        );
+      };
+
       try {
         const agendaParam = agendaId
           ? `&agendaId=${encodeURIComponent(agendaId)}`
           : "";
-        const res = await fetch(
-          `/api/countries/${code}?sort=${sort}&lang=${encodeURIComponent(lang)}${agendaParam}`
-        );
+        const slotParam = `&slot=${encodeURIComponent(selectedSlotRef.current || "A")}`;
+        const baseUrl = `/api/countries/${code}?sort=${sort}&lang=${encodeURIComponent(lang)}${agendaParam}${slotParam}`;
+        const res = await fetch(baseUrl);
         if (res.ok) {
           const data = await res.json();
+          if (countryFetchSeqRef.current !== seq) return;
           if (data.country) {
-            countryCacheRef.current.set(cacheKey, data.country);
+            if (!data.hasPendingTranslations) {
+              countryCacheRef.current.set(cacheKey, data.country);
+            }
             setCountryDetail(data.country);
+            syncPreviewAgendas(data.country);
 
-            // Sync newly translated agenda titles into map/explorer preview cache
-            setCountries((prev) =>
-              prev.map((c) => {
-                if (c.code !== code) return c;
-                return {
-                  ...c,
-                  agendas: data.country.agendas.map(
-                    (ag: {
-                      id: string;
-                      slot: string;
-                      title: string;
-                      category: string;
-                      commentCount: number;
-                    }) => ({
-                      id: ag.id,
-                      slot: ag.slot,
-                      title: ag.title,
-                      category: ag.category,
-                      commentCount: ag.commentCount,
-                    })
-                  ),
-                };
-              })
-            );
+            // Complete remaining hidden slots (B/C) in the background without blocking initial view
+            if (data.hasPendingTranslations) {
+              fetch(`${baseUrl}&translateRest=1`)
+                .then(async (restRes) => {
+                  if (!restRes.ok) return;
+                  const restData = await restRes.json();
+                  if (!restData.country) return;
+                  countryCacheRef.current.set(cacheKey, restData.country);
+                  syncPreviewAgendas(restData.country);
+                  if (countryFetchSeqRef.current === seq) {
+                    setCountryDetail(restData.country);
+                  }
+                })
+                .catch(() => {
+                  // ignore
+                });
+            }
           }
         }
       } finally {
-        setLoadingCountry(false);
+        if (countryFetchSeqRef.current === seq) {
+          setLoadingCountry(false);
+        }
       }
     },
     []

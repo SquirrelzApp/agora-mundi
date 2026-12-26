@@ -29,13 +29,19 @@ export async function GET(
     const sort = request.nextUrl.searchParams.get("sort") || "likes";
     const requestedAgendaId =
       request.nextUrl.searchParams.get("agendaId")?.trim() || null;
+    const prioritySlot = (
+      request.nextUrl.searchParams.get("slot") || "A"
+    )
+      .trim()
+      .toUpperCase();
+    const translateRest =
+      request.nextUrl.searchParams.get("translateRest") === "1";
+    const hasExplicitLang = request.nextUrl.searchParams.has("lang");
     const targetLang = normalizeLanguageCode(
       request.nextUrl.searchParams.get("lang") ||
         request.cookies.get("globetake_lang")?.value ||
         "en"
     );
-
-    const viewer = await getCurrentUser();
 
     const commentsInclude = {
       where: { parentId: null },
@@ -76,19 +82,35 @@ export async function GET(
       },
     };
 
-    // Instant database read; background scheduler keeps source feeds fresh.
-    const country = await prisma.country.findUnique({
-      where: { code },
-      include: {
-        agendas: {
-          where: { isActive: true },
-          orderBy: { slot: "asc" },
-          include: {
-            comments: commentsInclude,
+    // Run independent DB queries in parallel instead of sequentially
+    const [viewer, country, archivedAgendasRaw] = await Promise.all([
+      getCurrentUser(),
+      prisma.country.findUnique({
+        where: { code },
+        include: {
+          agendas: {
+            where: { isActive: true },
+            orderBy: { slot: "asc" },
+            include: {
+              comments: commentsInclude,
+            },
           },
         },
-      },
-    });
+      }),
+      prisma.agendaItem.findMany({
+        where: { countryCode: code, isActive: false },
+        orderBy: { archivedAt: "desc" },
+        take: 6,
+        select: {
+          id: true,
+          slot: true,
+          title: true,
+          category: true,
+          commentCount: true,
+          archivedAt: true,
+        },
+      }),
+    ]);
 
     if (!country) {
       return NextResponse.json({ error: "Country not found." }, { status: 404 });
@@ -113,11 +135,12 @@ export async function GET(
       enqueueBackgroundCountrySync(code);
     }
 
-    // Resolve viewer's liked comment IDs and followed author IDs
+    // Resolve viewer's liked comment IDs and followed author IDs in parallel
     const likedSet = new Set<string>();
     const followedSet = new Set<string>();
 
-    if (viewer) {
+    const viewerRelationsTask = (async () => {
+      if (!viewer) return;
       const allCommentIds: string[] = [];
       const allAuthorIds = new Set<string>();
 
@@ -132,59 +155,134 @@ export async function GET(
         }
       }
 
-      if (allCommentIds.length > 0) {
-        const votes = await prisma.vote.findMany({
-          where: {
-            userId: viewer.id,
-            commentId: { in: allCommentIds },
-          },
-          select: { commentId: true },
-        });
-        for (const v of votes) likedSet.add(v.commentId);
-      }
+      const [votes, follows] = await Promise.all([
+        allCommentIds.length > 0
+          ? prisma.vote.findMany({
+              where: {
+                userId: viewer.id,
+                commentId: { in: allCommentIds },
+              },
+              select: { commentId: true },
+            })
+          : Promise.resolve([]),
+        allAuthorIds.size > 0
+          ? prisma.follow.findMany({
+              where: {
+                followerId: viewer.id,
+                followingId: { in: Array.from(allAuthorIds) },
+              },
+              select: { followingId: true },
+            })
+          : Promise.resolve([]),
+      ]);
 
-      if (allAuthorIds.size > 0) {
-        const follows = await prisma.follow.findMany({
-          where: {
-            followerId: viewer.id,
-            followingId: { in: Array.from(allAuthorIds) },
-          },
-          select: { followingId: true },
-        });
-        for (const f of follows) followedSet.add(f.followingId);
-      }
-    }
+      for (const v of votes) likedSet.add(v.commentId);
+      for (const f of follows) followedSet.add(f.followingId);
+    })();
 
-    const archivedAgendasRaw = await prisma.agendaItem.findMany({
-      where: { countryCode: code, isActive: false },
-      orderBy: { archivedAt: "desc" },
-      take: 6,
-      select: {
-        id: true,
-        slot: true,
-        title: true,
-        category: true,
-        commentCount: true,
-        archivedAt: true,
-      },
-    });
+    // Progressive translation:
+    // 1. Read all cached translations (active + archived) in one DB query.
+    // 2. On initial load, only block for the single visible/priority slot (~3x faster),
+    //    and warm the remaining 2 slots in the background for a seamless follow-up.
+    const activeTranslations = new Map<
+      string,
+      { title: string; summary: string }
+    >();
+    const archivedTranslations = new Map<
+      string,
+      { title: string; summary: string }
+    >();
+    let hasPendingTranslations = false;
 
-    const clientIp = getClientIp(request);
-    const [activeTranslations, archivedTranslations] = await Promise.all([
-      ensureAgendaTranslations(
-        country.agendas.map((ag) => ({
-          id: ag.id,
-          title: ag.title,
-          summary: ag.summary,
-        })),
-        targetLang,
-        { rateLimitKey: `agenda-tr:${clientIp}` }
-      ),
-      getCachedAgendaTranslations(
-        archivedAgendasRaw.map((ag) => ag.id),
+    const translationsTask = (async () => {
+      if (targetLang === "en") return;
+      const allAgendaIds = [
+        ...country.agendas.map((ag) => ag.id),
+        ...archivedAgendasRaw.map((ag) => ag.id),
+      ];
+      if (allAgendaIds.length === 0) return;
+
+      const cachedMap = await getCachedAgendaTranslations(
+        allAgendaIds,
         targetLang
-      ),
-    ]);
+      );
+      for (const ag of country.agendas) {
+        const tr = cachedMap.get(ag.id);
+        if (tr) activeTranslations.set(ag.id, tr);
+      }
+      for (const ag of archivedAgendasRaw) {
+        const tr = cachedMap.get(ag.id);
+        if (tr) archivedTranslations.set(ag.id, tr);
+      }
+
+      const missingActive = country.agendas.filter(
+        (ag) => !activeTranslations.has(ag.id)
+      );
+      if (missingActive.length === 0) return;
+
+      const rateLimitKey = `agenda-tr:${getClientIp(request)}`;
+
+      if (translateRest || missingActive.length === 1) {
+        const translated = await ensureAgendaTranslations(
+          missingActive.map((ag) => ({
+            id: ag.id,
+            title: ag.title,
+            summary: ag.summary,
+          })),
+          targetLang,
+          { rateLimitKey }
+        );
+        for (const [id, tr] of translated.entries()) {
+          activeTranslations.set(id, tr);
+        }
+        return;
+      }
+
+      // Identify the single priority agenda (requestedAgendaId, or active slot, or first agenda)
+      const primaryAgenda =
+        (requestedAgendaId
+          ? country.agendas.find((ag) => ag.id === requestedAgendaId)
+          : undefined) ||
+        country.agendas.find((ag) => ag.slot.toUpperCase() === prioritySlot) ||
+        country.agendas[0];
+
+      const priorityMissing = missingActive.filter(
+        (ag) => primaryAgenda && ag.id === primaryAgenda.id
+      );
+      const deferredMissing = missingActive.filter(
+        (ag) => !primaryAgenda || ag.id !== primaryAgenda.id
+      );
+
+      if (deferredMissing.length > 0) {
+        hasPendingTranslations = true;
+        void ensureAgendaTranslations(
+          deferredMissing.map((ag) => ({
+            id: ag.id,
+            title: ag.title,
+            summary: ag.summary,
+          })),
+          targetLang,
+          { rateLimitKey }
+        ).catch(() => {});
+      }
+
+      if (priorityMissing.length > 0) {
+        const translated = await ensureAgendaTranslations(
+          priorityMissing.map((ag) => ({
+            id: ag.id,
+            title: ag.title,
+            summary: ag.summary,
+          })),
+          targetLang,
+          { rateLimitKey }
+        );
+        for (const [id, tr] of translated.entries()) {
+          activeTranslations.set(id, tr);
+        }
+      }
+    })();
+
+    await Promise.all([viewerRelationsTask, translationsTask]);
 
     const archivedAgendas = archivedAgendasRaw.map((ag) => {
       const tr = archivedTranslations.get(ag.id);
@@ -233,11 +331,22 @@ export async function GET(
       }),
     };
 
-    return NextResponse.json({
-      country: formattedCountry,
-      archivedAgendas,
-      lang: targetLang,
-    });
+    const cacheHeaders = {
+      "Cache-Control":
+        !viewer && hasExplicitLang && !hasPendingTranslations
+          ? "public, s-maxage=20, stale-while-revalidate=60"
+          : "private, no-store",
+    };
+
+    return NextResponse.json(
+      {
+        country: formattedCountry,
+        archivedAgendas,
+        lang: targetLang,
+        hasPendingTranslations,
+      },
+      { headers: cacheHeaders }
+    );
   } catch (error) {
     console.error("GET /api/countries/[code] error:", error);
     return NextResponse.json(
