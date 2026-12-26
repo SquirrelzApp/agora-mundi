@@ -109,6 +109,7 @@ export default function GlobeTakeApp({
   const countryCacheRef = useRef<Map<string, CountryDetail>>(new Map());
   const urlHydratedRef = useRef<boolean>(false);
   const activeLanguageRef = useRef<string>(activeLanguage);
+  const globalFetchSeqRef = useRef<number>(0);
   activeLanguageRef.current = activeLanguage;
 
   // Auth & Modals
@@ -292,30 +293,60 @@ export default function GlobeTakeApp({
   }, []);
 
   const fetchGlobalState = useCallback(async (lang: string) => {
+    const seq = ++globalFetchSeqRef.current;
     const qs = `?lang=${encodeURIComponent(lang)}`;
-    try {
-      const [cRes, fRes, lRes] = await Promise.all([
-        fetch(`/api/countries${qs}`),
-        fetch(`/api/feed${qs}`),
-        fetch("/api/leaderboard"),
-      ]);
 
-      if (cRes.ok) {
-        const cData = await cRes.json();
+    const countriesTask = fetch(`/api/countries${qs}`)
+      .then(async (res) => {
+        if (!res.ok) return;
+        const cData = await res.json();
+        if (globalFetchSeqRef.current !== seq) return;
         setCountries(cData.countries || []);
-      }
-      if (fRes.ok) {
-        const fData = await fRes.json();
+      })
+      .catch(() => {
+        // ignore
+      });
+
+    const leaderboardTask = fetch("/api/leaderboard")
+      .then(async (res) => {
+        if (!res.ok) return;
+        const lData = await res.json();
+        if (globalFetchSeqRef.current !== seq) return;
+        setLeaderboard(lData);
+      })
+      .catch(() => {
+        // ignore
+      });
+
+    const feedTask = fetch(`/api/feed${qs}`)
+      .then(async (res) => {
+        if (!res.ok) return;
+        const fData = await res.json();
+        if (globalFetchSeqRef.current !== seq) return;
         setGlobalAgendas(fData.recentAgendas || []);
         setRecentComments(fData.recentComments || []);
-      }
-      if (lRes.ok) {
-        const lData = await lRes.json();
-        setLeaderboard(lData);
-      }
-    } catch {
-      // ignore
-    }
+
+        // Complete deferred translations (items 5-8) in the background without blocking initial render
+        if (fData.hasPendingTranslations) {
+          fetch(`/api/feed${qs}&translateRest=1`)
+            .then(async (restRes) => {
+              if (!restRes.ok) return;
+              const restData = await restRes.json();
+              if (globalFetchSeqRef.current !== seq) return;
+              if (Array.isArray(restData.recentAgendas)) {
+                setGlobalAgendas(restData.recentAgendas);
+              }
+            })
+            .catch(() => {
+              // ignore
+            });
+        }
+      })
+      .catch(() => {
+        // ignore
+      });
+
+    await Promise.allSettled([countriesTask, leaderboardTask, feedTask]);
   }, []);
 
   const fetchCountryDetail = useCallback(

@@ -69,17 +69,24 @@ export async function GET() {
       prisma.moderationLog.count(),
     ]);
 
-    return NextResponse.json({
-      weeklyLeaders,
-      mostFollowed,
-      globalStrategists,
-      topTheses,
-      moderationStats: {
-        totalApprovedComments: totalComments,
-        totalRejectedComments: totalRejections,
-        recentRejections,
+    return NextResponse.json(
+      {
+        weeklyLeaders,
+        mostFollowed,
+        globalStrategists,
+        topTheses,
+        moderationStats: {
+          totalApprovedComments: totalComments,
+          totalRejectedComments: totalRejections,
+          recentRejections,
+        },
       },
-    });
+      {
+        headers: {
+          "Cache-Control": "public, s-maxage=30, stale-while-revalidate=120",
+        },
+      }
+    );
   } catch (error) {
     console.error("GET /api/leaderboard error:", error);
     return NextResponse.json(

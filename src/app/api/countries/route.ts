@@ -8,16 +8,50 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
   try {
+    const hasExplicitLang = request.nextUrl.searchParams.has("lang");
     const targetLang = normalizeLanguageCode(
       request.nextUrl.searchParams.get("lang") ||
         request.cookies.get("globetake_lang")?.value ||
         "en"
     );
 
-    let count = await prisma.country.count();
+    const countrySelect = {
+      code: true,
+      name: true,
+      capital: true,
+      region: true,
+      subregion: true,
+      flagEmoji: true,
+      tempo: true,
+      updateIntervalHours: true,
+      mapX: true,
+      mapY: true,
+      lastSyncedAt: true,
+      lastUpdatedAt: true,
+      agendas: {
+        where: { isActive: true },
+        orderBy: { slot: "asc" as const },
+        select: {
+          id: true,
+          slot: true,
+          title: true,
+          category: true,
+          commentCount: true,
+          publishedAt: true,
+          _count: {
+            select: { comments: true },
+          },
+        },
+      },
+    };
+
+    let countries = await prisma.country.findMany({
+      select: countrySelect,
+      orderBy: { name: "asc" },
+    });
 
     // Auto-initialize country catalog if DB is brand new
-    if (count === 0) {
+    if (countries.length === 0) {
       const catalog = getAllWorldCountries();
       await prisma.country.createMany({
         data: catalog.map((c) => ({
@@ -40,32 +74,24 @@ export async function GET(request: NextRequest) {
           mapY: c.coords[1],
         })),
       });
-      count = catalog.length;
+      countries = await prisma.country.findMany({
+        select: countrySelect,
+        orderBy: { name: "asc" },
+      });
     }
 
-    const countries = await prisma.country.findMany({
-      include: {
-        agendas: {
-          where: { isActive: true },
-          orderBy: { slot: "asc" },
-          select: {
-            id: true,
-            slot: true,
-            title: true,
-            category: true,
-            commentCount: true,
-            publishedAt: true,
-            _count: {
-              select: { comments: true },
-            },
-          },
-        },
-      },
-      orderBy: { name: "asc" },
-    });
+    const count = countries.length;
+    const cacheHeaders = {
+      "Cache-Control": hasExplicitLang
+        ? "public, s-maxage=30, stale-while-revalidate=120"
+        : "private, no-store",
+    };
 
     if (targetLang === "en") {
-      return NextResponse.json({ countries, total: count, lang: targetLang });
+      return NextResponse.json(
+        { countries, total: count, lang: targetLang },
+        { headers: cacheHeaders }
+      );
     }
 
     const activeAgendaIds = countries.flatMap((c) => c.agendas.map((a) => a.id));
@@ -82,11 +108,14 @@ export async function GET(request: NextRequest) {
       }),
     }));
 
-    return NextResponse.json({
-      countries: localizedCountries,
-      total: count,
-      lang: targetLang,
-    });
+    return NextResponse.json(
+      {
+        countries: localizedCountries,
+        total: count,
+        lang: targetLang,
+      },
+      { headers: cacheHeaders }
+    );
   } catch (error) {
     console.error("GET /api/countries error:", error);
     return NextResponse.json(
