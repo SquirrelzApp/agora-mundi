@@ -8,6 +8,12 @@ import {
 } from "@/lib/agenda-translator";
 import { normalizeLanguageCode } from "@/lib/language-config";
 import { getClientIp } from "@/lib/request-guard";
+import {
+  VISITOR_COOKIE_NAME,
+  buildReactionVoterKey,
+  emptyReactionSummary,
+  getAgendaReactionSummaries,
+} from "@/lib/agenda-reactions";
 
 export const dynamic = "force-dynamic";
 
@@ -282,7 +288,23 @@ export async function GET(
       }
     })();
 
-    await Promise.all([viewerRelationsTask, translationsTask]);
+    const visitorCookie =
+      request.cookies.get(VISITOR_COOKIE_NAME)?.value || null;
+    const voterKey = buildReactionVoterKey({
+      userId: viewer?.id,
+      visitorCookie,
+    });
+
+    const reactionSummariesTask = getAgendaReactionSummaries(
+      country.agendas.map((ag) => ag.id),
+      voterKey
+    );
+
+    const [, , reactionSummaries] = await Promise.all([
+      viewerRelationsTask,
+      translationsTask,
+      reactionSummariesTask,
+    ]);
 
     const archivedAgendas = archivedAgendasRaw.map((ag) => {
       const tr = archivedTranslations.get(ag.id);
@@ -303,6 +325,7 @@ export async function GET(
           sourceOrigin: ag.sourceOrigin,
           publishedAt: ag.publishedAt,
           commentCount: ag.commentCount,
+          reactions: reactionSummaries.get(ag.id) || emptyReactionSummary(),
           sources: safeParseJson<
             Array<{
               title: string;

@@ -25,6 +25,8 @@ import {
   Maximize2,
 } from "lucide-react";
 import type { AuthenticatedUser } from "@/components/AuthModal";
+import AgendaPulsePoll from "@/components/AgendaPulsePoll";
+import type { AgendaReactionSummary } from "@/lib/agenda-reactions";
 import { WORLD_LANGUAGES } from "@/lib/language-config";
 import {
   trackAgendaView,
@@ -75,6 +77,7 @@ export interface AgendaDetail {
   sourceOrigin: string;
   publishedAt?: string | null;
   commentCount: number;
+  reactions?: AgendaReactionSummary;
   sources: AgendaSourceLink[];
   comments: CommentItem[];
 }
@@ -761,6 +764,19 @@ export default function CountryHub({
                   )}
                 </div>
 
+                {/* 1-Tap Frictionless Quick Take Poll */}
+                <div className="pl-0 sm:pl-11 pt-1">
+                  <AgendaPulsePoll
+                    agendaId={agenda.id}
+                    countryCode={country.code}
+                    slot={agenda.slot}
+                    initialSummary={agenda.reactions}
+                    isAuthenticated={Boolean(currentUser)}
+                    onRequestAuth={onOpenAuth}
+                    compact
+                  />
+                </div>
+
                 {/* Twitter-style Comment Bar underneath the news item */}
                 <div className="pl-11 pt-2 border-t border-gray-100 flex items-center justify-between gap-2">
                   <button
@@ -962,13 +978,14 @@ export default function CountryHub({
                     {/* Comments & Replies Stream */}
                     <div className="space-y-3">
                       {agenda.comments.length === 0 ? (
-                        <div className="p-6 bg-gray-50 rounded-2xl text-center space-y-1">
+                        <div className="p-5 bg-gray-50 rounded-2xl text-center space-y-1.5">
                           <div className="text-xs font-semibold text-ink">
-                            Be the first to comment on this agenda
+                            Start the global perspective on {country.name}
                           </div>
                           <p className="text-[11px] text-slate">
-                            No takes have been shared on this {country.name}{" "}
-                            story yet.
+                            Cast a 1-tap take above or post your reasoning in
+                            any of 70+ languages — readers translate it
+                            instantly.
                           </p>
                         </div>
                       ) : (

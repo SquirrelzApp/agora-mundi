@@ -70,11 +70,13 @@ export interface DirectoryCountryLink {
 
 interface GlobeTakeAppProps {
   initialLocale: InitialLocaleInfo;
+  initialGlobalAgendas?: GlobalFeedItem[];
   directoryCountries?: DirectoryCountryLink[];
 }
 
 export default function GlobeTakeApp({
   initialLocale,
+  initialGlobalAgendas = [],
   directoryCountries = [],
 }: GlobeTakeAppProps) {
   const [countries, setCountries] = useState<CountrySummary[]>([]);
@@ -126,7 +128,9 @@ export default function GlobeTakeApp({
 
   // Global Feed & Leaderboard
   const [leaderboard, setLeaderboard] = useState<LeaderboardData | null>(null);
-  const [globalAgendas, setGlobalAgendas] = useState<GlobalFeedItem[]>([]);
+  const [globalAgendas, setGlobalAgendas] = useState<GlobalFeedItem[]>(
+    initialGlobalAgendas
+  );
   const [recentComments, setRecentComments] = useState<GlobalCommentFeedItem[]>(
     []
   );
@@ -614,11 +618,11 @@ export default function GlobeTakeApp({
       <header className="w-full bg-white/80 backdrop-blur-xl sticky top-0 z-30 shadow-[0_1px_14px_rgb(0,0,0,0.04)]">
         <div className="max-w-[1720px] mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-2 sm:gap-3">
           {/* Left Brand + Home Globe Reset */}
-          <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => handleSelectCountry(null)}
-              className="flex items-center gap-2 font-serif font-bold tracking-wider text-ink hover:text-authority transition truncate"
+              className="flex items-center gap-1.5 sm:gap-2 font-serif font-bold tracking-wider text-ink hover:text-authority transition shrink-0"
             >
               <span className="w-8 h-8 rounded-2xl bg-authority text-white flex items-center justify-center shadow-xs shrink-0">
                 <svg
@@ -661,7 +665,7 @@ export default function GlobeTakeApp({
                 aria-label="News Language"
                 value={isAutoLanguage ? "auto" : activeLanguage}
                 onChange={(e) => handleLanguageSelect(e.target.value)}
-                className="bg-transparent text-xs font-semibold text-ink focus:outline-none cursor-pointer max-w-[105px] sm:max-w-[165px] truncate"
+                className="bg-transparent text-xs font-semibold text-ink focus:outline-none cursor-pointer max-w-[76px] sm:max-w-[165px] truncate"
               >
                 <option value="auto">
                   Auto ({detectedLangOption.nativeName})
@@ -768,9 +772,67 @@ export default function GlobeTakeApp({
               countries={countries}
               selectedCode={selectedCode}
               pinnedCodes={pinnedCodes}
+              detectedCountryCode={initialLocale.countryCode}
               onSelectCountry={(code) => handleSelectCountry(code, "A")}
               onOpenExplorer={() => setMobileTab("countries")}
             />
+
+            {/* MOBILE ABOVE-THE-FOLD LIVE HEADLINES (Immediately visible below compact globe!) */}
+            {!selectedCode && globalAgendas.length > 0 && (
+              <section
+                aria-label="Live Global Headlines"
+                className="lg:hidden w-full bg-white/95 backdrop-blur-xl rounded-3xl p-4 shadow-[0_8px_28px_rgba(15,23,42,0.05)] space-y-3"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <Zap className="w-4 h-4 text-authority shrink-0" aria-hidden="true" />
+                    <h1 className="font-serif font-bold text-base text-ink">
+                      Live World Agendas
+                    </h1>
+                  </div>
+                  <Link
+                    href="/agenda"
+                    className="text-[11px] font-semibold text-authority hover:underline"
+                  >
+                    All headlines →
+                  </Link>
+                </div>
+
+                <ul className="space-y-2">
+                  {globalAgendas.slice(0, 6).map((item) => (
+                    <li key={item.id}>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleSelectCountry(item.country.code, item.slot, {
+                            expand: true,
+                            agendaId: item.id,
+                            source: "pulse",
+                          })
+                        }
+                        className="w-full text-left p-3 rounded-2xl bg-gray-100/75 hover:bg-gray-100 active:scale-[0.99] transition space-y-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-authority"
+                      >
+                        <div className="flex items-center justify-between gap-2 text-[11px]">
+                          <span className="font-bold text-authority truncate">
+                            {item.country.flagEmoji} {item.country.name} •{" "}
+                            {item.slot}
+                          </span>
+                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white text-slate shrink-0">
+                            {item.category}
+                          </span>
+                        </div>
+                        <p
+                          dir="auto"
+                          className="text-xs sm:text-sm text-ink font-semibold line-clamp-2 leading-snug"
+                        >
+                          {item.title}
+                        </p>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
 
             {/* Immediately beneath the shrunken globe when a country is selected! */}
             {selectedCode && (

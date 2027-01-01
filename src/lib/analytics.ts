@@ -23,6 +23,9 @@ export const GOOGLE_ADS_COMMENT_LABEL =
 export const GOOGLE_ADS_ENGAGE_LABEL =
   process.env.NEXT_PUBLIC_GOOGLE_ADS_ENGAGE_LABEL?.trim() || "";
 
+export const GOOGLE_ADS_PULSE_LABEL =
+  process.env.NEXT_PUBLIC_GOOGLE_ADS_PULSE_LABEL?.trim() || "";
+
 export const CONSENT_STORAGE_KEY = "globetake_consent_v1";
 export const ATTRIBUTION_STORAGE_KEY = "globetake_ad_attribution_v1";
 
@@ -172,8 +175,14 @@ export function trackEvent(
   if (attribution?.utm_source && cleanParams.utm_source === undefined) {
     cleanParams.utm_source = attribution.utm_source;
   }
+  if (attribution?.utm_medium && cleanParams.utm_medium === undefined) {
+    cleanParams.utm_medium = attribution.utm_medium;
+  }
   if (attribution?.utm_campaign && cleanParams.utm_campaign === undefined) {
     cleanParams.utm_campaign = attribution.utm_campaign;
+  }
+  if (attribution?.utm_content && cleanParams.utm_content === undefined) {
+    cleanParams.utm_content = attribution.utm_content;
   }
   if (attribution?.gclid && cleanParams.has_gclid === undefined) {
     cleanParams.has_gclid = true;
@@ -243,6 +252,7 @@ export type ConversionKind =
   | "sign_up"
   | "login"
   | "comment_submit"
+  | "pulse_vote"
   | "engagement_milestone";
 
 export function resolveAdsConversionLabel(
@@ -250,15 +260,20 @@ export function resolveAdsConversionLabel(
   labels: {
     signup?: string;
     comment?: string;
+    pulse?: string;
     engage?: string;
   } = {
     signup: GOOGLE_ADS_SIGNUP_LABEL,
     comment: GOOGLE_ADS_COMMENT_LABEL,
+    pulse: GOOGLE_ADS_PULSE_LABEL,
     engage: GOOGLE_ADS_ENGAGE_LABEL,
   }
 ): string {
   if (kind === "sign_up") return labels.signup?.trim() || "";
   if (kind === "comment_submit") return labels.comment?.trim() || "";
+  if (kind === "pulse_vote") {
+    return labels.pulse?.trim() || labels.engage?.trim() || "";
+  }
   if (kind === "engagement_milestone") return labels.engage?.trim() || "";
   return "";
 }

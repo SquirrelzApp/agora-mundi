@@ -37,3 +37,6 @@ next-env.d.ts
 
 # Social video pipeline runtime state & generated media
 /.social-pipeline/
+
+# Local AI agent plugins
+/.agents/

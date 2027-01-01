@@ -5,6 +5,8 @@ import { getSiteUrl } from "@/lib/seo-config";
 
 export const revalidate = 3600;
 
+export const MAX_SITEMAP_AGENDAS = 200;
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const siteUrl = getSiteUrl();
   const now = new Date();
@@ -15,6 +17,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: now,
       changeFrequency: "hourly",
       priority: 1.0,
+    },
+    {
+      url: `${siteUrl}/agenda`,
+      lastModified: now,
+      changeFrequency: "hourly",
+      priority: 0.95,
     },
     {
       url: `${siteUrl}/privacy`,
@@ -50,11 +58,20 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }
 
   try {
+    // Only include high-signal active agendas (non-empty summaries, prioritizing active discussions)
+    // to preserve crawl budget and avoid thin/soft-404 index bloat.
     const activeAgendas = await prisma.agendaItem.findMany({
-      where: { isActive: true },
+      where: {
+        isActive: true,
+        summary: { not: "" },
+      },
       select: { id: true, publishedAt: true, createdAt: true },
-      orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
-      take: 1000,
+      orderBy: [
+        { commentCount: "desc" },
+        { publishedAt: "desc" },
+        { createdAt: "desc" },
+      ],
+      take: MAX_SITEMAP_AGENDAS,
     });
     for (const ag of activeAgendas) {
       entries.push({

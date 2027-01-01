@@ -240,12 +240,6 @@ export function buildCountryPageJsonLd(
         {
           "@type": "ListItem",
           position: 2,
-          name: country.region,
-          item: `${siteUrl}/?region=${encodeURIComponent(country.region)}`,
-        },
-        {
-          "@type": "ListItem",
-          position: 3,
           name: country.name,
           item: canonicalUrl,
         },

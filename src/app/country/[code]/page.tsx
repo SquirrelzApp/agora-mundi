@@ -1,7 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import AgendaPulsePoll from "@/components/AgendaPulsePoll";
 import { prisma } from "@/lib/prisma";
+import {
+  emptyReactionSummary,
+  getAgendaReactionSummaries,
+} from "@/lib/agenda-reactions";
 import {
   getAllWorldCountries,
   getWorldCountryMetaByCode,
@@ -111,6 +116,10 @@ export default async function CountryDetailPage({ params }: CountryPageProps) {
   const siteUrl = getSiteUrl();
   const dbCountry = await loadCountrySsrData(meta.code);
   const agendas = dbCountry?.agendas || [];
+  const reactionMap = await getAgendaReactionSummaries(
+    agendas.map((ag) => ag.id),
+    null
+  );
 
   const allCountries = getAllWorldCountries();
   const regionalPeers = allCountries
@@ -308,6 +317,20 @@ export default async function CountryDetailPage({ params }: CountryPageProps) {
                         ))}
                       </div>
                     )}
+
+                    <AgendaPulsePoll
+                      agendaId={ag.id}
+                      countryCode={meta.code}
+                      slot={ag.slot}
+                      initialSummary={
+                        reactionMap.get(ag.id) || emptyReactionSummary()
+                      }
+                      discussHref={`/?country=${meta.code}&slot=${ag.slot}&agendaId=${encodeURIComponent(
+                        ag.id
+                      )}`}
+                      hydrateViewerVote
+                      compact
+                    />
 
                     {ag.comments.length > 0 && (
                       <div className="pt-3 border-t border-gray-100 space-y-2">

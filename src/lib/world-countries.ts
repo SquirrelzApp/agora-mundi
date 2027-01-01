@@ -242,6 +242,7 @@ const MODERATE_CODES = new Set([
   "ZA",
   "NG",
   "ET",
+  "SG",
 ]);
 
 const COORD_OVERRIDES: Record<string, [number, number]> = {
@@ -251,7 +252,15 @@ const COORD_OVERRIDES: Record<string, [number, number]> = {
   FR: [2.4, 46.6],
   NO: [9.0, 61.0],
   GB: [-2.0, 54.0],
+  SG: [103.8198, 1.3521],
 };
+
+// Important sovereign city-states omitted by 110m low-resolution world-atlas polygons
+const SUPPLEMENTAL_COUNTRIES: Array<{
+  code: string;
+  numericId: string;
+  coords: [number, number];
+}> = [{ code: "SG", numericId: "702", coords: [103.8198, 1.3521] }];
 
 const CAPITAL_OVERRIDES: Record<string, string> = {
   US: "Washington, D.C.",
@@ -458,6 +467,74 @@ export function getAllWorldCountries(): WorldCountryMeta[] {
       tempo,
       updateIntervalHours,
       coords,
+    });
+  }
+
+  for (const sup of SUPPLEMENTAL_COUNTRIES) {
+    if (seenCodes.has(sup.code)) continue;
+    seenCodes.add(sup.code);
+
+    const wc = wcByAlpha2.get(sup.code);
+    const name = wc?.name?.common || sup.code;
+    const officialName = wc?.name?.official || name;
+    const capital =
+      CAPITAL_OVERRIDES[sup.code] ||
+      (Array.isArray(wc?.capital) && wc.capital.length > 0
+        ? wc.capital[0]
+        : null);
+
+    let currencyCode: string | null = null;
+    let currencyName: string | null = null;
+    let currencySymbol: string | null = null;
+    if (wc?.currencies && typeof wc.currencies === "object") {
+      const cKeys = Object.keys(wc.currencies);
+      if (cKeys.length > 0) {
+        currencyCode = cKeys[0];
+        currencySymbol = wc.currencies[currencyCode]?.symbol || currencyCode;
+        currencyName = wc.currencies[currencyCode]?.name || currencyCode;
+      }
+    }
+
+    const languages: string[] = [];
+    if (wc?.languages && typeof wc.languages === "object") {
+      for (const langEn of Object.values(wc.languages)) {
+        languages.push(String(langEn));
+      }
+    }
+
+    let callingCode: string | null = null;
+    if (wc?.idd?.root) {
+      const suffix =
+        Array.isArray(wc.idd.suffixes) && wc.idd.suffixes.length === 1
+          ? wc.idd.suffixes[0]
+          : "";
+      callingCode = `${wc.idd.root}${suffix}`;
+    }
+
+    const tempo: "HOT" | "MODERATE" | "STABLE" = HOT_CODES.has(sup.code)
+      ? "HOT"
+      : MODERATE_CODES.has(sup.code)
+      ? "MODERATE"
+      : "STABLE";
+
+    results.push({
+      code: sup.code,
+      numericId: sup.numericId,
+      name,
+      officialName,
+      capital,
+      flagEmoji: isoToFlagEmoji(sup.code),
+      region: classifyRegion(sup.coords[0], sup.coords[1], sup.code),
+      subregion: wc?.subregion || null,
+      areaKm2: typeof wc?.area === "number" && wc.area > 0 ? wc.area : null,
+      currencyCode,
+      currencyName,
+      currencySymbol,
+      languages: languages.slice(0, 3),
+      callingCode,
+      tempo,
+      updateIntervalHours: tempo === "HOT" ? 1 : tempo === "MODERATE" ? 3 : 6,
+      coords: sup.coords,
     });
   }
 

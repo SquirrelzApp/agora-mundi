@@ -92,7 +92,7 @@ export default function AnalyticsProvider() {
             seconds: milestone,
             page_path: window.location.pathname + window.location.search,
           });
-          if (milestone === 60) {
+          if (milestone === 30) {
             trackConversion("engagement_milestone");
           }
         }

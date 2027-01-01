@@ -15,9 +15,13 @@ import {
   resolveAdsConversionLabel,
   trackEvent,
 } from "../src/lib/analytics";
+import {
+  buildReactionVoterKey,
+  normalizeAgendaStance,
+} from "../src/lib/agenda-reactions";
 import { getWorldCountryMetaByCode } from "../src/lib/world-countries";
 import robots from "../src/app/robots";
-import sitemap from "../src/app/sitemap";
+import sitemap, { MAX_SITEMAP_AGENDAS } from "../src/app/sitemap";
 
 describe("SEO & Crawler Configuration", () => {
   it("resolves canonical production site URL safely", () => {
@@ -65,6 +69,14 @@ describe("SEO & Crawler Configuration", () => {
     ]);
     assert.equal(countrySchemas.length, 2);
     assert.equal(countrySchemas[0]["@type"], "BreadcrumbList");
+    const breadcrumbItems = countrySchemas[0].itemListElement ?? [];
+    assert.equal(breadcrumbItems.length, 2);
+    assert.ok(
+      breadcrumbItems.every(
+        (b: { item: string }) => !b.item.includes("?region=")
+      ),
+      "Country breadcrumb must not emit parameterized /?region= alternate URLs"
+    );
     assert.equal(countrySchemas[1]["@type"], "CollectionPage");
 
     const listItems = countrySchemas[1].mainEntity?.itemListElement ?? [];
@@ -136,12 +148,20 @@ describe("SEO & Crawler Configuration", () => {
     assert.ok(Array.isArray(firstRule.disallow) && firstRule.disallow.includes("/api/"));
   });
 
-  it("generates sitemap containing homepage, privacy, and 170+ country pages", async () => {
+  it("generates sitemap containing homepage, /agenda, privacy, 170+ country pages, and bounded agenda entries", async () => {
     const entries = await sitemap();
-    assert.ok(entries.length >= 172, `Expected >=172 URLs in sitemap, got ${entries.length}`);
+    assert.ok(entries.length >= 173, `Expected >=173 URLs in sitemap, got ${entries.length}`);
+    assert.ok(entries.some((e) => e.url.endsWith("/agenda")));
     assert.ok(entries.some((e) => e.url.endsWith("/privacy")));
     assert.ok(entries.some((e) => e.url.endsWith("/country/tr")));
     assert.ok(entries.some((e) => e.url.endsWith("/country/us")));
+    assert.ok(entries.some((e) => e.url.endsWith("/country/sg")));
+    assert.ok(getWorldCountryMetaByCode("SG")?.name === "Singapore");
+    const agendaEntries = entries.filter((e) => e.url.includes("/agenda/"));
+    assert.ok(
+      agendaEntries.length <= MAX_SITEMAP_AGENDAS,
+      `Expected <=${MAX_SITEMAP_AGENDAS} /agenda/[id] URLs in sitemap, got ${agendaEntries.length}`
+    );
   });
 });
 
@@ -154,16 +174,35 @@ describe("Analytics & Consent Mode v2 Bootstrap", () => {
     assert.ok(script.includes("AW-123456"));
   });
 
-  it("keeps active comment_submit conversions separate from passive engagement_milestone", () => {
+  it("keeps active comment_submit and pulse_vote conversions cleanly resolved", () => {
     const labels = {
       signup: "SIGNUP_LBL",
       comment: "COMMENT_LBL",
-      engage: "",
+      pulse: "PULSE_LBL",
+      engage: "ENGAGE_LBL",
     };
     assert.equal(resolveAdsConversionLabel("sign_up", labels), "SIGNUP_LBL");
     assert.equal(resolveAdsConversionLabel("comment_submit", labels), "COMMENT_LBL");
-    assert.equal(resolveAdsConversionLabel("engagement_milestone", labels), "");
+    assert.equal(resolveAdsConversionLabel("pulse_vote", labels), "PULSE_LBL");
+    assert.equal(
+      resolveAdsConversionLabel("pulse_vote", { engage: "ENGAGE_ONLY" }),
+      "ENGAGE_ONLY"
+    );
+    assert.equal(resolveAdsConversionLabel("engagement_milestone", labels), "ENGAGE_LBL");
     assert.equal(resolveAdsConversionLabel("login", labels), "");
+  });
+
+  it("normalizes agenda stances and hashes anonymous reaction voter keys deterministically", () => {
+    assert.equal(normalizeAgendaStance("support"), "SUPPORT");
+    assert.equal(normalizeAgendaStance(" Concerned "), "CONCERNED");
+    assert.equal(normalizeAgendaStance("SKEPTICAL"), "SKEPTICAL");
+    assert.equal(normalizeAgendaStance("invalid"), null);
+
+    assert.equal(buildReactionVoterKey({ userId: "usr_1" }), "user:usr_1");
+    const anonA = buildReactionVoterKey({ visitorCookie: "12345678-abcd-efgh" });
+    const anonB = buildReactionVoterKey({ visitorCookie: "12345678-abcd-efgh" });
+    assert.ok(anonA && anonA.startsWith("anon:") && anonA === anonB);
+    assert.equal(buildReactionVoterKey({ visitorCookie: "short" }), null);
   });
 
   it("pushes a single native gtag Arguments entry per trackEvent call to avoid GTM double-firing", () => {

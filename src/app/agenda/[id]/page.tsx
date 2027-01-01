@@ -1,7 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import AgendaPulsePoll from "@/components/AgendaPulsePoll";
 import { prisma } from "@/lib/prisma";
+import {
+  emptyReactionSummary,
+  getAgendaReactionSummaries,
+} from "@/lib/agenda-reactions";
 import { getWorldCountryMetaByCode } from "@/lib/world-countries";
 import {
   SITE_NAME,
@@ -145,6 +150,9 @@ export default async function AgendaDetailPage({ params }: AgendaPageProps) {
   }
 
   const { agenda, siblingAgendas } = data;
+  const reactionMap = await getAgendaReactionSummaries([agenda.id], null);
+  const reactionSummary =
+    reactionMap.get(agenda.id) || emptyReactionSummary();
   const countryMeta = getWorldCountryMetaByCode(agenda.countryCode);
   const countryCodeUpper = (countryMeta?.code || agenda.countryCode).toUpperCase();
   const countryCodeLower = countryCodeUpper.toLowerCase();
@@ -265,6 +273,15 @@ export default async function AgendaDetailPage({ params }: AgendaPageProps) {
               {agenda.summary}
             </p>
           )}
+
+          <AgendaPulsePoll
+            agendaId={agenda.id}
+            countryCode={agenda.countryCode}
+            slot={agenda.slot}
+            initialSummary={reactionSummary}
+            discussHref={globeHref}
+            hydrateViewerVote
+          />
 
           <div className="flex flex-wrap items-center gap-3 pt-1">
             <Link

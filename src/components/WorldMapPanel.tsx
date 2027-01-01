@@ -58,6 +58,7 @@ interface WorldMapPanelProps {
   countries: CountrySummary[];
   selectedCode: string | null;
   pinnedCodes: string[];
+  detectedCountryCode?: string | null;
   onSelectCountry: (code: string | null) => void;
   onOpenExplorer?: () => void;
 }
@@ -164,6 +165,7 @@ export default function WorldMapPanel({
   countries,
   selectedCode,
   pinnedCodes,
+  detectedCountryCode,
   onSelectCountry,
   onOpenExplorer,
 }: WorldMapPanelProps) {
@@ -1104,8 +1106,8 @@ export default function WorldMapPanel({
           style={{ willChange: "transform" }}
           className={
             isCompact
-              ? "relative w-[148px] h-[148px] sm:w-[178px] sm:h-[178px] aspect-square rounded-full overflow-hidden shrink-0 shadow-[0_12px_28px_-8px_rgba(15,23,42,0.18)] ring-1 ring-slate-900/10 bg-transparent z-10"
-              : "relative w-[min(90vw,400px)] sm:w-[min(80vw,530px)] lg:w-[min(66vh,610px)] xl:w-[min(71vh,660px)] aspect-square rounded-full overflow-hidden flex items-center justify-center mx-auto shadow-[0_24px_54px_-16px_rgba(15,23,42,0.20)] ring-1 ring-slate-900/10 bg-transparent z-10"
+              ? "relative w-[136px] h-[136px] sm:w-[178px] sm:h-[178px] aspect-square rounded-full overflow-hidden shrink-0 shadow-[0_12px_28px_-8px_rgba(15,23,42,0.18)] ring-1 ring-slate-900/10 bg-transparent z-10"
+              : "relative w-[min(64vw,256px)] sm:w-[min(74vw,460px)] lg:w-[min(66vh,610px)] xl:w-[min(71vh,660px)] aspect-square rounded-full overflow-hidden flex items-center justify-center mx-auto shadow-[0_24px_54px_-16px_rgba(15,23,42,0.20)] ring-1 ring-slate-900/10 bg-transparent z-10"
           }
         >
           <canvas
@@ -1304,35 +1306,56 @@ export default function WorldMapPanel({
 
       {/* HERO BOTTOM GUIDANCE + QUICK PILLS */}
       {!isCompact && (
-        <div className="w-full max-w-3xl mt-4 space-y-3 px-2">
-          <div className="flex items-center justify-center gap-2 text-xs text-slate text-center">
-            <Sparkles className="w-3.5 h-3.5 text-authority shrink-0" />
+        <div className="w-full max-w-3xl mt-3 sm:mt-4 space-y-2.5 px-1 sm:px-2">
+          <div className="flex items-center justify-center gap-1.5 text-xs text-slate text-center">
+            <Sparkles className="w-3.5 h-3.5 text-authority shrink-0" aria-hidden="true" />
             <span>
-              Click any country on the globe to shrink the map and instantly
-              open its <strong>3 live agendas</strong> and discussion feed
-              below.
+              Tap any country on the globe or pick a headline below to view{" "}
+              <strong>3 live agendas</strong> &amp; vote your take.
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-1.5">
-            {visibleBarCountries.map((c) => (
-              <button
-                key={c.code}
-                type="button"
-                onClick={() => triggerSelectCountry(c.code)}
-                className="px-3.5 py-1.5 rounded-full text-xs font-medium bg-white/90 text-ink hover:bg-authority hover:text-white shadow-[0_2px_10px_rgb(0,0,0,0.04)] transition-all"
-              >
-                {c.flagEmoji} {c.name}
-              </button>
-            ))}
+          <div className="flex items-center sm:flex-wrap sm:justify-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 no-scrollbar">
+            {detectedCountryCode &&
+              countryByCode[detectedCountryCode.toUpperCase()] && (
+                <button
+                  key={`detected_${detectedCountryCode}`}
+                  type="button"
+                  onClick={() =>
+                    triggerSelectCountry(detectedCountryCode.toUpperCase())
+                  }
+                  className="shrink-0 min-h-[34px] px-3.5 py-1.5 rounded-full text-xs font-semibold bg-authority text-white shadow-sm hover:opacity-95 transition-all"
+                >
+                  {countryByCode[detectedCountryCode.toUpperCase()].flagEmoji}{" "}
+                  {countryByCode[detectedCountryCode.toUpperCase()].name} (Your
+                  Region)
+                </button>
+              )}
+
+            {visibleBarCountries
+              .filter(
+                (c) =>
+                  !detectedCountryCode ||
+                  c.code !== detectedCountryCode.toUpperCase()
+              )
+              .map((c) => (
+                <button
+                  key={c.code}
+                  type="button"
+                  onClick={() => triggerSelectCountry(c.code)}
+                  className="shrink-0 min-h-[34px] px-3 py-1.5 rounded-full text-xs font-medium bg-white/90 text-ink hover:bg-authority hover:text-white shadow-[0_2px_10px_rgb(0,0,0,0.04)] transition-all"
+                >
+                  {c.flagEmoji} {c.name}
+                </button>
+              ))}
 
             {onOpenExplorer && (
               <button
                 type="button"
                 onClick={onOpenExplorer}
-                className="lg:hidden px-3.5 py-1.5 rounded-full text-xs font-semibold bg-authority text-white shadow-sm"
+                className="lg:hidden shrink-0 min-h-[34px] px-3.5 py-1.5 rounded-full text-xs font-semibold bg-authority/10 text-authority hover:bg-authority/15 transition"
               >
-                All Countries ({countries.length})
+                All ({countries.length})
               </button>
             )}
           </div>

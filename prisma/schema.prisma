@@ -96,6 +96,7 @@ model AgendaItem {
   country      Country             @relation(fields: [countryCode], references: [code], onDelete: Cascade)
   comments     Comment[]
   translations AgendaTranslation[]
+  reactions    AgendaReaction[]
 
   @@index([countryCode, isActive])
 }
@@ -147,6 +148,21 @@ model Vote {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([commentId, userId])
+}
+
+model AgendaReaction {
+  id           String     @id @default(cuid())
+  agendaItemId String
+  voterKey     String
+  stance       String     // "SUPPORT" | "CONCERNED" | "SKEPTICAL"
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  agendaItem   AgendaItem @relation(fields: [agendaItemId], references: [id], onDelete: Cascade)
+
+  @@unique([agendaItemId, voterKey])
+  @@index([agendaItemId])
+  @@index([agendaItemId, stance])
 }
 
 model Follow {
