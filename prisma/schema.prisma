@@ -32,8 +32,9 @@ model User {
   sessions         Session[]
   comments         Comment[]
   votes            Vote[]
-  followers        Follow[]  @relation("following")
-  following        Follow[]  @relation("follower")
+  followers        Follow[]    @relation("following")
+  following        Follow[]    @relation("follower")
+  botPersona       BotPersona?
 }
 
 model Session {
@@ -185,4 +186,69 @@ model ModerationLog {
   violationCategory String
   reason            String
   createdAt         DateTime @default(now())
+}
+
+// ============================================================================
+// INTERNAL COMMUNITY AUTOMATION TABLES (Never queried by public API routes)
+// ============================================================================
+
+model BotPersona {
+  id                     String   @id @default(cuid())
+  userId                 String   @unique
+  homeCountryCode        String
+  timezoneOffset         Int      // UTC offset in whole hours (-12..+14)
+  primaryLanguage        String   @default("en")
+  secondaryLanguage      String?
+  nativeLangRate         Float    @default(0.35)
+  interestCountriesJson  String   @default("[]")
+  interestCategoriesJson String   @default("[]")
+  personalityBrief       String
+  writingStyle           String
+  lengthProfile          String   @default("MEDIUM") // "SHORT" | "MEDIUM" | "LONG"
+  activityWeight         Float    @default(1.0)
+  dailyCommentCap        Int      @default(2)
+  isActive               Boolean  @default(true)
+  lastActedAt            DateTime?
+  createdAt              DateTime @default(now())
+
+  user                   User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  actions                BotActionLog[]
+
+  @@index([isActive, lastActedAt])
+  @@index([homeCountryCode])
+}
+
+model BotQuotaLedger {
+  dayKeyPt         String    @id // YYYY-MM-DD in America/Los_Angeles (Gemini RPD reset zone)
+  model            String    @default("gemini-helium")
+  requestsMade     Int       @default(0)
+  inputTokens      Int       @default(0)
+  outputTokens     Int       @default(0)
+  commentsCreated  Int       @default(0)
+  repliesCreated   Int       @default(0)
+  reactionsCreated Int       @default(0)
+  votesCreated     Int       @default(0)
+  followsCreated   Int       @default(0)
+  rateLimitHits    Int       @default(0)
+  cooldownUntil    DateTime?
+  lastRequestAt    DateTime?
+  updatedAt        DateTime  @updatedAt
+}
+
+model BotActionLog {
+  id           String     @id @default(cuid())
+  personaId    String
+  actionType   String     // "COMMENT" | "REPLY" | "VOTE" | "REACTION" | "FOLLOW"
+  agendaItemId String?
+  commentId    String?
+  targetUserId String?
+  openingHash  String?
+  modelUsed    String?
+  createdAt    DateTime   @default(now())
+
+  persona      BotPersona @relation(fields: [personaId], references: [id], onDelete: Cascade)
+
+  @@index([personaId, createdAt])
+  @@index([agendaItemId, actionType])
+  @@index([actionType, createdAt])
 }
