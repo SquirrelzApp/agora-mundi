@@ -53,17 +53,17 @@ function fitSummary(text, maxLen = 185) {
 
 function computeHeadlineFontSize(headline) {
   const len = headline.length;
-  if (len <= 42) return 68;
-  if (len <= 58) return 62;
-  if (len <= 76) return 55;
-  return 48;
+  if (len <= 42) return 64;
+  if (len <= 58) return 58;
+  if (len <= 76) return 52;
+  return 46;
 }
 
 function computeSummaryFontSize(summary) {
   const len = summary.length;
-  if (len <= 110) return 30;
-  if (len <= 140) return 28;
-  return 26;
+  if (len <= 110) return 29;
+  if (len <= 140) return 27;
+  return 25;
 }
 
 function buildV10R01Html(job) {
@@ -108,13 +108,15 @@ ${FONT_HEAD}
     );
   }
 
-  /* Safe-zone masthead: sits below top Reels/TikTok/Shorts UI (top: 195px) */
+  /* Safe-zone masthead: sits below top Reels/TikTok/Shorts UI (top: 195px)
+     Horizontal padding 130px clears center-crop on tall 19.5:9 / 20:9 mobile screens
+     with comfortable left/right breathing room and aligns with the editorial gridline */
   .masthead {
     position: absolute; top: 195px; left: 0; right: 0; height: 92px;
     background: rgba(15, 23, 42, 0.90);
     border-top: 1px solid rgba(212, 175, 55, 0.25);
     border-bottom: 6px solid rgba(212, 175, 55, 0.25);
-    padding: 0 60px;
+    padding: 0 130px;
     display: flex; align-items: center; justify-content: space-between;
   }
   .logo-wrap { display: flex; align-items: center; gap: 16px; }
@@ -147,21 +149,23 @@ ${FONT_HEAD}
   }
 
   /* Safe-zone editorial block:
-     - bottom: 445px clears IG/TikTok/Shorts profile + Follow + caption + audio bar
-     - right: 155px clears IG/TikTok/Shorts right-side Like/Comment/Share buttons */
+     - left: 130px clears center-crop on tall 19.5:9 (97px) / 20:9 (108px) full-screen
+       mobile viewports with 22–33px visible breathing room and aligns with the masthead
+     - right: 165px clears IG/TikTok/Shorts right-side Like/Comment/Share buttons
+     - bottom: 445px clears IG/TikTok/Shorts profile + Follow + caption + audio bar */
   .editorial {
     position: absolute;
-    left: 60px;
-    right: 155px;
+    left: 130px;
+    right: 165px;
     bottom: 445px;
   }
   .cat-row {
     display: flex; align-items: center; gap: 14px;
-    font-family: 'JetBrains Mono', monospace; font-size: 23px;
+    font-family: 'JetBrains Mono', monospace; font-size: 22px;
     font-weight: 700; color: #D4AF37; letter-spacing: 0.14em;
     margin-bottom: 18px;
   }
-  .cat-row .loc { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 700px; }
+  .cat-row .loc { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 620px; }
   .line { flex: 1; min-width: 36px; height: 2px; background: rgba(212,175,55,0.55); }
   h1 {
     font-family: 'Playfair Display', 'DejaVu Serif', serif;
@@ -179,7 +183,7 @@ ${FONT_HEAD}
     padding-top: 18px;
     border-top: 1.5px solid rgba(212, 175, 55, 0.45);
     display: flex; align-items: center; justify-content: space-between; gap: 12px;
-    font-family: 'JetBrains Mono', monospace; font-size: 21px; color: #CBD5E1;
+    font-family: 'JetBrains Mono', monospace; font-size: 20px; color: #CBD5E1;
   }
   .cta-strip strong {
     color: #FDE68A;
@@ -318,7 +322,7 @@ function main() {
   const motionFilter = getMotionFilter(motion, frames, fps);
 
   const filterComplex = [
-    `[0:v]${motionFilter},trim=duration=${duration},setpts=PTS-STARTPTS,fade=t=in:st=0:d=0.35[bg]`,
+    `[0:v]${motionFilter},trim=duration=${duration},setpts=PTS-STARTPTS[bg]`,
     `[1:v]scale=1080:1920,trim=duration=${duration},setpts=PTS-STARTPTS[ov]`,
     `[bg][ov]overlay=0:0:format=auto[comp]`,
     `[comp][2:v]overlay=x='-W+(W*t/${duration})':y=${progressY}:shortest=1,format=yuv420p[vout]`,
